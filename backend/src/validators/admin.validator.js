@@ -78,4 +78,3 @@ export const adminItemsQueryValidator = [
         .withMessage(`Limit must be between 1 and ${MAX_LIMIT}`)
         .toInt(),
 ];
-

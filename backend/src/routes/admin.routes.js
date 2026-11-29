@@ -29,4 +29,3 @@ router.get('/items', adminItemsQueryValidator, validateQuery, adminController.ge
 router.delete('/items/:id', validateObjectId('id'), adminController.removeAdminItem);
 
 export default router;
-
