@@ -1,18 +1,10 @@
 import Claim from '../models/claim.model.js';
 import Item from '../models/item.model.js';
+import { searchItems } from '../services/search.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { deleteItemImage, saveItemImage } from '../utils/fileStorage.js';
-import { buildPaginationMeta, getPaginationParams } from '../utils/pagination.js';
-import { escapeRegex } from '../utils/regex.js';
-
-const SORT_MAP = {
-    newest: { createdAt: -1 },
-    oldest: { createdAt: 1 },
-    eventDate_desc: { eventDate: -1, createdAt: -1 },
-    eventDate_asc: { eventDate: 1, createdAt: -1 },
-};
 
 const ALLOWED_STATUS_TRANSITIONS = {
     lost: {
@@ -74,48 +66,14 @@ export const createItem = asyncHandler(async (req, res) => {
 
 export const getItems = asyncHandler(async (req, res) => {
     const query = req.validatedQuery || {};
-    const { page, limit, skip } = getPaginationParams(query);
-    const sortKey = query.sort || 'newest';
-
-    const filter = {
-        deletedAt: null,
-        status: query.status || 'active',
-    };
-
-    if (query.type) {
-        filter.type = query.type;
-    }
-    if (query.category) {
-        filter.category = query.category;
-    }
-    if (query.location) {
-        filter.location = { $regex: escapeRegex(query.location), $options: 'i' };
-    }
-    if (query.q) {
-        const searchRegex = { $regex: escapeRegex(query.q), $options: 'i' };
-        filter.$or = [
-            { title: searchRegex },
-            { description: searchRegex },
-            { location: searchRegex },
-        ];
-    }
-
-    const [items, total] = await Promise.all([
-        Item.find(filter)
-            .populate('userId', 'name')
-            .sort(SORT_MAP[sortKey] || SORT_MAP.newest)
-            .skip(skip)
-            .limit(limit)
-            .lean(),
-        Item.countDocuments(filter),
-    ]);
+    const { items, pagination } = await searchItems(query);
 
     return res.status(200).json(
         new ApiResponse(
             200,
             {
                 items,
-                pagination: buildPaginationMeta(total, page, limit),
+                pagination,
             },
             'Items fetched successfully'
         )

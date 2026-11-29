@@ -1,11 +1,6 @@
-import { body, query } from 'express-validator';
-import {
-    ITEM_CATEGORIES,
-    ITEM_SORT_OPTIONS,
-    ITEM_STATUSES,
-    ITEM_TYPES,
-    MAX_LIMIT,
-} from '../utils/constants.js';
+import { body } from 'express-validator';
+import { ITEM_CATEGORIES, ITEM_STATUSES, ITEM_TYPES } from '../utils/constants.js';
+export { searchItemsQueryValidator as browseItemsValidator } from './search.validator.js';
 
 const TITLE_MIN = 3;
 const TITLE_MAX = 120;
@@ -13,7 +8,6 @@ const DESC_MIN = 10;
 const DESC_MAX = 2000;
 const LOCATION_MIN = 2;
 const LOCATION_MAX = 150;
-const SEARCH_MAX = 100;
 const MAX_FUTURE_MS = 24 * 60 * 60 * 1000;
 const MIN_EVENT_YEAR = 2000;
 
@@ -136,37 +130,4 @@ export const updateItemStatusValidator = [
         .trim()
         .isIn(ITEM_STATUSES)
         .withMessage('Invalid item status'),
-];
-
-export const browseItemsValidator = [
-    query('q')
-        .optional()
-        .isString()
-        .trim()
-        .isLength({ max: SEARCH_MAX })
-        .withMessage(`Search query cannot exceed ${SEARCH_MAX} characters`),
-    query('type').optional().trim().isIn(ITEM_TYPES).withMessage('Type must be lost or found'),
-    query('category').optional().trim().isIn(ITEM_CATEGORIES).withMessage('Invalid item category'),
-    query('location')
-        .optional()
-        .isString()
-        .trim()
-        .isLength({ max: SEARCH_MAX })
-        .withMessage(`Location filter cannot exceed ${SEARCH_MAX} characters`),
-    query('status').optional().trim().isIn(ITEM_STATUSES).withMessage('Invalid item status'),
-    query('sort')
-        .optional()
-        .trim()
-        .isIn(ITEM_SORT_OPTIONS)
-        .withMessage('Sort must be newest, oldest, eventDate_desc, or eventDate_asc'),
-    query('page')
-        .optional()
-        .isInt({ min: 1 })
-        .withMessage('Page must be a positive integer')
-        .toInt(),
-    query('limit')
-        .optional()
-        .isInt({ min: 1, max: MAX_LIMIT })
-        .withMessage(`Limit must be between 1 and ${MAX_LIMIT}`)
-        .toInt(),
 ];

@@ -63,8 +63,10 @@ const itemSchema = new mongoose.Schema(
 );
 
 itemSchema.index({ type: 1, status: 1, category: 1, eventDate: -1 });
+itemSchema.index({ deletedAt: 1, status: 1, createdAt: -1 });
+itemSchema.index({ category: 1, deletedAt: 1, status: 1 });
 itemSchema.index({ userId: 1, createdAt: -1 });
-itemSchema.index({ title: 'text', description: 'text' });
+itemSchema.index({ title: 'text', description: 'text', location: 'text' });
 
 const Item = mongoose.model('Item', itemSchema);
 
