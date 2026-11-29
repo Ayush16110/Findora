@@ -5,6 +5,73 @@ const inMemoryUsers = [];
 const inMemoryItems = [];
 const inMemoryClaims = [];
 
+const lockedDocs = new Map();
+let failNextClaimUpdateMany = false;
+const mockDeleteItemImage = jest.fn();
+
+function createSessionDouble() {
+    const undoLog = [];
+    const heldLocks = [];
+    let active = false;
+
+    const acquireDocLock = (collection, id) => {
+        const key = `${collection}:${id}`;
+        const owner = lockedDocs.get(key);
+        if (owner && owner !== sessionObj) {
+            throw Object.assign(new Error('WriteConflict during concurrent moderation'), {
+                code: 112,
+                errorLabels: ['TransientTransactionError'],
+            });
+        }
+        if (!owner) {
+            lockedDocs.set(key, sessionObj);
+            heldLocks.push(key);
+        }
+    };
+
+    const recordUndo = (target, previousSnapshot) => {
+        undoLog.push({ target, previousSnapshot });
+    };
+
+    const releaseLocks = () => {
+        heldLocks.forEach((key) => {
+            if (lockedDocs.get(key) === sessionObj) {
+                lockedDocs.delete(key);
+            }
+        });
+        heldLocks.length = 0;
+    };
+
+    const sessionObj = {
+        __acquireDocLock: acquireDocLock,
+        __recordUndo: recordUndo,
+        inTransaction: () => active,
+        startTransaction: jest.fn(() => {
+            active = true;
+        }),
+        commitTransaction: jest.fn(async () => {
+            active = false;
+            undoLog.length = 0;
+            releaseLocks();
+        }),
+        abortTransaction: jest.fn(async () => {
+            active = false;
+            for (let i = undoLog.length - 1; i >= 0; i -= 1) {
+                const { target, previousSnapshot } = undoLog[i];
+                Object.keys(target).forEach((k) => delete target[k]);
+                Object.assign(target, previousSnapshot);
+            }
+            undoLog.length = 0;
+            releaseLocks();
+        }),
+        endSession: jest.fn(async () => {
+            releaseLocks();
+        }),
+    };
+
+    return sessionObj;
+}
+
 const adminUser = {
     _id: '507f1f77bcf86cd799439099',
     name: 'Campus Admin',
@@ -50,12 +117,6 @@ function wrapItemDoc(doc) {
     const user = inMemoryUsers.find((u) => u._id === doc.userId);
     return {
         ...doc,
-        async save() {
-            doc.status = this.status;
-            doc.deletedAt = this.deletedAt;
-            doc.updatedAt = new Date();
-            return this;
-        },
         async populate() {
             this.userId = user
                 ? {
@@ -136,9 +197,39 @@ const mockItemModel = {
             lean: jest.fn().mockResolvedValue(results),
         };
     }),
-    findById: jest.fn(async (id) => {
+    findById: jest.fn((id) => {
         const match = inMemoryItems.find((i) => i._id === id) || null;
-        return match ? wrapItemDoc(match) : null;
+        return {
+            session: jest.fn(async () => (match ? { ...match } : null)),
+            then: (resolve) => resolve(match ? wrapItemDoc(match) : null),
+        };
+    }),
+    exists: jest.fn((filter = {}) => {
+        const match = inMemoryItems.find(
+            (i) =>
+                (!filter._id?.$ne || i._id !== filter._id.$ne) &&
+                (!filter.imageUrl || i.imageUrl === filter.imageUrl)
+        );
+        const val = match ? { _id: match._id } : null;
+        return {
+            session: jest.fn(async () => val),
+            then: (resolve) => resolve(val),
+        };
+    }),
+    findOneAndUpdate: jest.fn(async (filter, { $set }, options = {}) => {
+        const match = inMemoryItems.find(
+            (i) =>
+                i._id === filter._id &&
+                i.deletedAt === filter.deletedAt &&
+                (!filter.status || i.status === filter.status)
+        );
+        if (!match) return null;
+        if (options.session) {
+            options.session.__acquireDocLock('items', match._id);
+            options.session.__recordUndo(match, { ...match });
+        }
+        Object.assign(match, $set);
+        return wrapItemDoc(match);
     }),
     countDocuments: jest.fn(async (filter = {}) => {
         return inMemoryItems.filter((item) => {
@@ -154,17 +245,29 @@ const mockItemModel = {
 };
 
 const mockClaimModel = {
-    exists: jest.fn(async ({ itemId }) => {
+    exists: jest.fn(({ itemId }) => {
         const match = inMemoryClaims.find((c) => c.itemId === itemId);
-        return match ? { _id: match._id } : null;
+        const val = match ? { _id: match._id } : null;
+        return {
+            session: jest.fn(async () => val),
+            then: (resolve) => resolve(val),
+        };
     }),
     countDocuments: jest.fn(async (filter = {}) => {
         return inMemoryClaims.filter((c) => !filter.status || c.status === filter.status).length;
     }),
-    updateMany: jest.fn(async (filter, { $set }) => {
+    updateMany: jest.fn(async (filter, { $set }, options = {}) => {
+        if (failNextClaimUpdateMany) {
+            failNextClaimUpdateMany = false;
+            throw new Error('Simulated moderation claims failure');
+        }
         let modifiedCount = 0;
         inMemoryClaims.forEach((c) => {
             if (c.itemId === filter.itemId && c.status === filter.status) {
+                if (options.session) {
+                    options.session.__acquireDocLock('claims', c._id);
+                    options.session.__recordUndo(c, { ...c });
+                }
                 Object.assign(c, $set);
                 modifiedCount += 1;
             }
@@ -177,8 +280,11 @@ jest.unstable_mockModule('mongoose', () => ({
     default: {
         isValidObjectId: (val) => /^[a-f\d]{24}$/i.test(String(val)),
         connection: { readyState: 1 },
+        startSession: jest.fn(async () => createSessionDouble()),
         Schema: class {
             static Types = { ObjectId: String };
+            methods = {};
+            index() {}
         },
         model: jest.fn(),
     },
@@ -187,6 +293,12 @@ jest.unstable_mockModule('mongoose', () => ({
 jest.unstable_mockModule('../../src/models/user.model.js', () => ({ default: mockUserModel }));
 jest.unstable_mockModule('../../src/models/item.model.js', () => ({ default: mockItemModel }));
 jest.unstable_mockModule('../../src/models/claim.model.js', () => ({ default: mockClaimModel }));
+jest.unstable_mockModule('../../src/utils/fileStorage.js', () => ({
+    PUBLIC_DIR: '/tmp/findora-test-public',
+    ITEMS_UPLOAD_DIR: '/tmp/findora-test-public/uploads/items',
+    saveItemImage: jest.fn(),
+    deleteItemImage: mockDeleteItemImage,
+}));
 
 const { default: app } = await import('../../src/app.js');
 const { env } = await import('../../src/config/env.js');
@@ -198,6 +310,7 @@ describe('Admin Routes End-to-End Flow', () => {
     let userCookie;
     const memberId = '507f1f77bcf86cd799439011';
     const itemId = '507f1f77bcf86cd799439044';
+    const itemWithoutClaimsId = '507f1f77bcf86cd799439045';
 
     beforeAll(async () => {
         adminCookie = `${env.cookieName}=${jwt.sign({ sub: adminUser._id, role: 'admin' }, env.jwtSecret)}`;
@@ -220,6 +333,10 @@ describe('Admin Routes End-to-End Flow', () => {
         inMemoryUsers.length = 0;
         inMemoryItems.length = 0;
         inMemoryClaims.length = 0;
+        lockedDocs.clear();
+        failNextClaimUpdateMany = false;
+        mockDeleteItemImage.mockReset();
+        mockDeleteItemImage.mockResolvedValue();
 
         inMemoryUsers.push(
             {
@@ -242,20 +359,36 @@ describe('Admin Routes End-to-End Flow', () => {
             }
         );
 
-        inMemoryItems.push({
-            _id: itemId,
-            userId: memberId,
-            type: 'found',
-            title: 'Found Backpack',
-            description: 'Black backpack found outside Hall 2',
-            category: 'Wallets & Bags',
-            location: 'Hall 2',
-            eventDate: new Date('2026-11-28'),
-            imageUrl: null,
-            status: 'active',
-            deletedAt: null,
-            createdAt: new Date(),
-        });
+        inMemoryItems.push(
+            {
+                _id: itemId,
+                userId: memberId,
+                type: 'found',
+                title: 'Found Backpack',
+                description: 'Black backpack found outside Hall 2',
+                category: 'Wallets & Bags',
+                location: 'Hall 2',
+                eventDate: new Date('2026-11-28'),
+                imageUrl: null,
+                status: 'active',
+                deletedAt: null,
+                createdAt: new Date(),
+            },
+            {
+                _id: itemWithoutClaimsId,
+                userId: memberId,
+                type: 'lost',
+                title: 'Spam Image Listing',
+                description: 'Listing with image and no claim history',
+                category: 'Other',
+                location: 'Hall 3',
+                eventDate: new Date('2026-11-28'),
+                imageUrl: '/uploads/items/spam.png',
+                status: 'active',
+                deletedAt: null,
+                createdAt: new Date(),
+            }
+        );
 
         inMemoryClaims.push({
             _id: '507f1f77bcf86cd799439055',
@@ -311,7 +444,7 @@ describe('Admin Routes End-to-End Flow', () => {
         const overviewBody = await overviewRes.json();
         expect(overviewRes.status).toBe(200);
         expect(overviewBody.data.stats.users.total).toBe(2);
-        expect(overviewBody.data.stats.items.total).toBe(1);
+        expect(overviewBody.data.stats.items.total).toBe(2);
         expect(overviewBody.data.stats.claims.pending).toBe(1);
 
         // Suspend regular user
@@ -362,5 +495,37 @@ describe('Admin Routes End-to-End Flow', () => {
         const removedListBody = await removedListRes.json();
         expect(removedListRes.status).toBe(200);
         expect(removedListBody.data.items).toHaveLength(1);
+    });
+
+    it('rolls back moderated item state and avoids image deletion if pending claims update fails', async () => {
+        failNextClaimUpdateMany = true;
+
+        const failedRemove = await fetch(`${baseUrl}/admin/items/${itemWithoutClaimsId}`, {
+            method: 'DELETE',
+            headers: { Cookie: adminCookie },
+        });
+        expect(failedRemove.status).toBe(500);
+
+        const targetItem = inMemoryItems.find((i) => i._id === itemWithoutClaimsId);
+        expect(targetItem.deletedAt).toBeNull();
+        expect(targetItem.status).toBe('active');
+        expect(mockDeleteItemImage).not.toHaveBeenCalled();
+    });
+
+    it('deletes unreferenced image after commit and tolerates filesystem cleanup errors', async () => {
+        const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        mockDeleteItemImage.mockRejectedValueOnce(new Error('Disk unlink failed'));
+
+        const removeRes = await fetch(`${baseUrl}/admin/items/${itemWithoutClaimsId}`, {
+            method: 'DELETE',
+            headers: { Cookie: adminCookie },
+        });
+        expect(removeRes.status).toBe(200);
+
+        const targetItem = inMemoryItems.find((i) => i._id === itemWithoutClaimsId);
+        expect(targetItem.deletedAt).toBeTruthy();
+        expect(targetItem.status).toBe('closed');
+        expect(mockDeleteItemImage).toHaveBeenCalledWith('/uploads/items/spam.png');
+        consoleSpy.mockRestore();
     });
 });

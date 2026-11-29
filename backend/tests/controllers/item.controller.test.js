@@ -358,33 +358,19 @@ describe('item.controller', () => {
     });
 
     describe('updateItemStatus', () => {
-        it('blocks invalid state transition (found active -> claimed)', async () => {
-            mockItemModel.findOne.mockResolvedValue({
-                _id: 'item1',
-                userId: { toString: () => ownerUser.id },
-                type: 'found',
-                status: 'active',
-            });
-
-            const req = {
-                user: ownerUser,
-                params: { id: '507f1f77bcf86cd799439011' },
-                validatedBody: { status: 'claimed' },
-            };
-            const res = createMockRes();
-            const next = jest.fn();
-
-            await updateItemStatus(req, res, next);
-
-            expect(next.mock.calls[0][0].statusCode).toBe(409);
-        });
-
-        it('allows valid state transition (lost active -> recovered)', async () => {
+        it.each([
+            ['lost', 'active', 'recovered'],
+            ['lost', 'active', 'closed'],
+            ['lost', 'closed', 'active'],
+            ['found', 'active', 'closed'],
+            ['found', 'claimed', 'recovered'],
+            ['found', 'closed', 'active'],
+        ])('allows valid transition: %s %s -> %s', async (type, fromStatus, toStatus) => {
             const itemDoc = {
                 _id: 'item1',
                 userId: { toString: () => ownerUser.id },
-                type: 'lost',
-                status: 'active',
+                type,
+                status: fromStatus,
                 save: jest.fn().mockResolvedValue(true),
                 populate: jest.fn().mockResolvedValue(true),
             };
@@ -393,7 +379,7 @@ describe('item.controller', () => {
             const req = {
                 user: ownerUser,
                 params: { id: '507f1f77bcf86cd799439011' },
-                validatedBody: { status: 'recovered' },
+                validatedBody: { status: toStatus },
             };
             const res = createMockRes();
             const next = jest.fn();
@@ -401,8 +387,45 @@ describe('item.controller', () => {
             await updateItemStatus(req, res, next);
 
             expect(next).not.toHaveBeenCalled();
-            expect(itemDoc.status).toBe('recovered');
+            expect(itemDoc.status).toBe(toStatus);
             expect(res.status).toHaveBeenCalledWith(200);
         });
+
+        it.each([
+            ['lost', 'active', 'claimed'],
+            ['lost', 'recovered', 'active'],
+            ['lost', 'recovered', 'closed'],
+            ['lost', 'closed', 'recovered'],
+            ['found', 'active', 'claimed'],
+            ['found', 'active', 'recovered'],
+            ['found', 'claimed', 'active'],
+            ['found', 'claimed', 'closed'],
+            ['found', 'recovered', 'active'],
+            ['found', 'recovered', 'closed'],
+            ['found', 'closed', 'claimed'],
+            ['found', 'closed', 'recovered'],
+        ])(
+            'blocks invalid transition: %s %s -> %s with 409',
+            async (type, fromStatus, toStatus) => {
+                mockItemModel.findOne.mockResolvedValue({
+                    _id: 'item1',
+                    userId: { toString: () => ownerUser.id },
+                    type,
+                    status: fromStatus,
+                });
+
+                const req = {
+                    user: ownerUser,
+                    params: { id: '507f1f77bcf86cd799439011' },
+                    validatedBody: { status: toStatus },
+                };
+                const res = createMockRes();
+                const next = jest.fn();
+
+                await updateItemStatus(req, res, next);
+
+                expect(next.mock.calls[0][0].statusCode).toBe(409);
+            }
+        );
     });
 });
