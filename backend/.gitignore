@@ -5,3 +5,5 @@ dist/
 coverage/
 *.log
 AGENTS.md
+public/uploads/items/*
+!public/uploads/items/.gitkeep
