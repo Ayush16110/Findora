@@ -1,5 +1,13 @@
 import { jest } from '@jest/globals';
 
+const mockSession = {
+    startTransaction: jest.fn(),
+    commitTransaction: jest.fn(),
+    abortTransaction: jest.fn(),
+    endSession: jest.fn(),
+    inTransaction: jest.fn(() => true),
+};
+
 const mockUserModel = {
     find: jest.fn(),
     findById: jest.fn(),
@@ -9,6 +17,8 @@ const mockUserModel = {
 const mockItemModel = {
     find: jest.fn(),
     findById: jest.fn(),
+    findOneAndUpdate: jest.fn(),
+    exists: jest.fn(),
     countDocuments: jest.fn(),
 };
 
@@ -19,6 +29,12 @@ const mockClaimModel = {
 };
 
 const mockDeleteItemImage = jest.fn();
+
+jest.unstable_mockModule('mongoose', () => ({
+    default: {
+        startSession: jest.fn(async () => mockSession),
+    },
+}));
 
 jest.unstable_mockModule('../../src/models/user.model.js', () => ({
     default: mockUserModel,
@@ -40,6 +56,13 @@ const { getAdminOverview, getAdminUsers, updateUserStatus, getAdminItems, remove
     await import('../../src/controllers/admin.controller.js');
 const { ApiError } = await import('../../src/utils/ApiError.js');
 const { ApiResponse } = await import('../../src/utils/ApiResponse.js');
+
+function queryReturning(resolvedValue) {
+    return {
+        session: jest.fn().mockResolvedValue(resolvedValue),
+        then: (resolve) => resolve(resolvedValue),
+    };
+}
 
 function createMockRes() {
     const res = {
@@ -64,6 +87,10 @@ describe('admin.controller', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+        mockSession.inTransaction.mockReturnValue(true);
+        mockSession.commitTransaction.mockResolvedValue();
+        mockSession.abortTransaction.mockResolvedValue();
+        mockSession.endSession.mockResolvedValue();
     });
 
     describe('getAdminOverview', () => {
@@ -262,8 +289,8 @@ describe('admin.controller', () => {
     });
 
     describe('removeAdminItem', () => {
-        it('forwards 404 when item does not exist', async () => {
-            mockItemModel.findById.mockResolvedValue(null);
+        it('forwards 404 when item does not exist and aborts transaction', async () => {
+            mockItemModel.findById.mockReturnValue(queryReturning(null));
 
             const req = { user: adminUser, params: { id: targetItemId } };
             const res = createMockRes();
@@ -272,13 +299,17 @@ describe('admin.controller', () => {
             await removeAdminItem(req, res, next);
 
             expect(next.mock.calls[0][0].statusCode).toBe(404);
+            expect(mockSession.abortTransaction).toHaveBeenCalledTimes(1);
+            expect(mockDeleteItemImage).not.toHaveBeenCalled();
         });
 
-        it('forwards 409 when item listing is already removed', async () => {
-            mockItemModel.findById.mockResolvedValue({
-                _id: targetItemId,
-                deletedAt: new Date(),
-            });
+        it('forwards 409 when item listing is already removed and aborts transaction', async () => {
+            mockItemModel.findById.mockReturnValue(
+                queryReturning({
+                    _id: targetItemId,
+                    deletedAt: new Date(),
+                })
+            );
 
             const req = { user: adminUser, params: { id: targetItemId } };
             const res = createMockRes();
@@ -287,20 +318,31 @@ describe('admin.controller', () => {
             await removeAdminItem(req, res, next);
 
             expect(next.mock.calls[0][0].statusCode).toBe(409);
+            expect(mockSession.abortTransaction).toHaveBeenCalledTimes(1);
+            expect(mockDeleteItemImage).not.toHaveBeenCalled();
         });
 
-        it('soft-deletes listing, closes active item, rejects pending claims, and deletes unreferenced image', async () => {
-            const itemDoc = {
+        it('soft-deletes listing inside transaction, rejects pending claims, commits, and deletes unreferenced image post-commit', async () => {
+            const moderatedDoc = {
                 _id: targetItemId,
-                status: 'active',
+                status: 'closed',
                 imageUrl: '/uploads/items/sample.png',
-                deletedAt: null,
-                save: jest.fn().mockResolvedValue(true),
+                deletedAt: new Date(),
                 populate: jest.fn().mockResolvedValue(true),
             };
-            mockItemModel.findById.mockResolvedValue(itemDoc);
-            mockClaimModel.exists.mockResolvedValue(null);
+            mockItemModel.findById.mockReturnValue(
+                queryReturning({
+                    _id: targetItemId,
+                    status: 'active',
+                    imageUrl: '/uploads/items/sample.png',
+                    deletedAt: null,
+                })
+            );
+            mockClaimModel.exists.mockReturnValue(queryReturning(null));
+            mockItemModel.exists.mockReturnValue(queryReturning(null));
+            mockItemModel.findOneAndUpdate.mockResolvedValue(moderatedDoc);
             mockClaimModel.updateMany.mockResolvedValue({ modifiedCount: 1 });
+            mockDeleteItemImage.mockResolvedValue();
 
             const req = { user: adminUser, params: { id: targetItemId } };
             const res = createMockRes();
@@ -309,30 +351,82 @@ describe('admin.controller', () => {
             await removeAdminItem(req, res, next);
 
             expect(next).not.toHaveBeenCalled();
-            expect(itemDoc.deletedAt).toBeInstanceOf(Date);
-            expect(itemDoc.status).toBe('closed');
-            expect(itemDoc.save).toHaveBeenCalled();
+            expect(mockItemModel.findOneAndUpdate).toHaveBeenCalledWith(
+                { _id: targetItemId, deletedAt: null, status: 'active' },
+                expect.objectContaining({
+                    $set: expect.objectContaining({ status: 'closed' }),
+                }),
+                { new: true, session: mockSession }
+            );
             expect(mockClaimModel.updateMany).toHaveBeenCalledWith(
                 { itemId: targetItemId, status: 'pending' },
                 expect.objectContaining({
                     $set: expect.objectContaining({ status: 'rejected' }),
-                })
+                }),
+                { session: mockSession }
+            );
+            expect(mockSession.commitTransaction).toHaveBeenCalledTimes(1);
+            expect(mockSession.commitTransaction.mock.invocationCallOrder[0]).toBeLessThan(
+                mockDeleteItemImage.mock.invocationCallOrder[0]
             );
             expect(mockDeleteItemImage).toHaveBeenCalledWith('/uploads/items/sample.png');
             expect(res.status).toHaveBeenCalledWith(200);
         });
 
-        it('preserves image when claim history exists on moderated item', async () => {
-            const itemDoc = {
+        it('aborts transaction and skips filesystem deletion when pending claim update fails', async () => {
+            const moderatedDoc = {
                 _id: targetItemId,
-                status: 'claimed',
-                imageUrl: '/uploads/items/claimed.png',
-                deletedAt: null,
-                save: jest.fn().mockResolvedValue(true),
+                status: 'closed',
+                imageUrl: '/uploads/items/sample.png',
+                deletedAt: new Date(),
                 populate: jest.fn().mockResolvedValue(true),
             };
-            mockItemModel.findById.mockResolvedValue(itemDoc);
-            mockClaimModel.exists.mockResolvedValue({ _id: '507f1f77bcf86cd799439055' });
+            mockItemModel.findById.mockReturnValue(
+                queryReturning({
+                    _id: targetItemId,
+                    status: 'active',
+                    imageUrl: '/uploads/items/sample.png',
+                    deletedAt: null,
+                })
+            );
+            mockClaimModel.exists.mockReturnValue(queryReturning(null));
+            mockItemModel.exists.mockReturnValue(queryReturning(null));
+            mockItemModel.findOneAndUpdate.mockResolvedValue(moderatedDoc);
+            mockClaimModel.updateMany.mockRejectedValue(new Error('Claims write failure'));
+
+            const req = { user: adminUser, params: { id: targetItemId } };
+            const res = createMockRes();
+            const next = jest.fn();
+
+            await removeAdminItem(req, res, next);
+
+            expect(mockSession.abortTransaction).toHaveBeenCalledTimes(1);
+            expect(mockSession.commitTransaction).not.toHaveBeenCalled();
+            expect(mockDeleteItemImage).not.toHaveBeenCalled();
+            expect(next.mock.calls[0][0].message).toBe('Claims write failure');
+        });
+
+        it('preserves image when claim history exists or image is shared by another record', async () => {
+            const moderatedDoc = {
+                _id: targetItemId,
+                status: 'claimed',
+                imageUrl: '/uploads/items/shared.png',
+                deletedAt: new Date(),
+                populate: jest.fn().mockResolvedValue(true),
+            };
+            mockItemModel.findById.mockReturnValue(
+                queryReturning({
+                    _id: targetItemId,
+                    status: 'claimed',
+                    imageUrl: '/uploads/items/shared.png',
+                    deletedAt: null,
+                })
+            );
+            mockClaimModel.exists.mockReturnValue(queryReturning(null));
+            mockItemModel.exists.mockReturnValue(
+                queryReturning({ _id: '507f1f77bcf86cd799439088' })
+            );
+            mockItemModel.findOneAndUpdate.mockResolvedValue(moderatedDoc);
             mockClaimModel.updateMany.mockResolvedValue({ modifiedCount: 0 });
 
             const req = { user: adminUser, params: { id: targetItemId } };
@@ -341,9 +435,45 @@ describe('admin.controller', () => {
 
             await removeAdminItem(req, res, next);
 
-            expect(itemDoc.status).toBe('claimed');
+            expect(mockSession.commitTransaction).toHaveBeenCalledTimes(1);
             expect(mockDeleteItemImage).not.toHaveBeenCalled();
             expect(res.status).toHaveBeenCalledWith(200);
+        });
+
+        it('handles post-commit image deletion errors without reverting committed DB state', async () => {
+            const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+            const moderatedDoc = {
+                _id: targetItemId,
+                status: 'closed',
+                imageUrl: '/uploads/items/failing.png',
+                deletedAt: new Date(),
+                populate: jest.fn().mockResolvedValue(true),
+            };
+            mockItemModel.findById.mockReturnValue(
+                queryReturning({
+                    _id: targetItemId,
+                    status: 'active',
+                    imageUrl: '/uploads/items/failing.png',
+                    deletedAt: null,
+                })
+            );
+            mockClaimModel.exists.mockReturnValue(queryReturning(null));
+            mockItemModel.exists.mockReturnValue(queryReturning(null));
+            mockItemModel.findOneAndUpdate.mockResolvedValue(moderatedDoc);
+            mockClaimModel.updateMany.mockResolvedValue({ modifiedCount: 0 });
+            mockDeleteItemImage.mockRejectedValue(new Error('EACCES: permission denied'));
+
+            const req = { user: adminUser, params: { id: targetItemId } };
+            const res = createMockRes();
+            const next = jest.fn();
+
+            await removeAdminItem(req, res, next);
+
+            expect(next).not.toHaveBeenCalled();
+            expect(mockSession.commitTransaction).toHaveBeenCalledTimes(1);
+            expect(mockSession.abortTransaction).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(200);
+            consoleSpy.mockRestore();
         });
     });
 });

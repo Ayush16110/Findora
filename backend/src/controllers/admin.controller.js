@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import Claim from '../models/claim.model.js';
 import Item from '../models/item.model.js';
 import User from '../models/user.model.js';
@@ -7,6 +8,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { deleteItemImage } from '../utils/fileStorage.js';
 import { buildPaginationMeta, getPaginationParams } from '../utils/pagination.js';
 import { escapeRegex } from '../utils/regex.js';
+import { runInTransaction } from '../utils/transaction.js';
 
 const SORT_MAP = {
     newest: { createdAt: -1 },
@@ -187,37 +189,77 @@ export const getAdminItems = asyncHandler(async (req, res) => {
 });
 
 export const removeAdminItem = asyncHandler(async (req, res) => {
-    const item = await Item.findById(req.params.id);
-    if (!item) {
-        throw new ApiError(404, 'Item not found');
-    }
+    const { item: moderatedItem, imageToDelete } = await runInTransaction(
+        async (session) => {
+            const item = await Item.findById(req.params.id).session(session);
+            if (!item) {
+                throw new ApiError(404, 'Item not found');
+            }
 
-    if (item.deletedAt) {
-        throw new ApiError(409, 'Item listing has already been removed');
-    }
+            if (item.deletedAt) {
+                throw new ApiError(409, 'Item listing has already been removed');
+            }
 
-    const hasClaimHistory = await Claim.exists({ itemId: item._id });
-    const now = new Date();
+            const hasClaimHistory = await Claim.exists({ itemId: item._id }).session(session);
+            const isImageReferencedElsewhere =
+                !hasClaimHistory && item.imageUrl
+                    ? await Item.exists({
+                          _id: { $ne: item._id },
+                          imageUrl: item.imageUrl,
+                      }).session(session)
+                    : null;
 
-    item.deletedAt = now;
-    if (item.status === 'active') {
-        item.status = 'closed';
-    }
-    await item.save();
+            const now = new Date();
+            const updates = { deletedAt: now };
+            if (item.status === 'active') {
+                updates.status = 'closed';
+            }
 
-    // Reject pending claims cleanly when a listing is removed by moderation
-    await Claim.updateMany(
-        { itemId: item._id, status: 'pending' },
-        { $set: { status: 'rejected', decidedAt: now } }
+            const updatedItem = await Item.findOneAndUpdate(
+                { _id: item._id, deletedAt: null, status: item.status },
+                { $set: updates },
+                { new: true, session }
+            );
+
+            if (!updatedItem) {
+                throw new ApiError(
+                    409,
+                    'Item listing was modified concurrently and could not be removed'
+                );
+            }
+
+            // Reject pending claims atomically within the same transaction
+            await Claim.updateMany(
+                { itemId: item._id, status: 'pending' },
+                { $set: { status: 'rejected', decidedAt: now } },
+                { session }
+            );
+
+            return {
+                item: updatedItem,
+                imageToDelete:
+                    !hasClaimHistory && !isImageReferencedElsewhere ? updatedItem.imageUrl : null,
+            };
+        },
+        {
+            conflictMessage:
+                'Item listing could not be removed due to a concurrent update. Please try again.',
+        }
     );
 
-    if (!hasClaimHistory && item.imageUrl) {
-        await deleteItemImage(item.imageUrl);
+    if (imageToDelete) {
+        try {
+            await deleteItemImage(imageToDelete);
+        } catch (cleanupError) {
+            if (env.nodeEnv !== 'production') {
+                console.error('Post-commit image cleanup failed:', cleanupError);
+            }
+        }
     }
 
-    await item.populate('userId', 'name email accountStatus');
+    await moderatedItem.populate('userId', 'name email accountStatus');
 
     return res
         .status(200)
-        .json(new ApiResponse(200, { item }, 'Item listing removed successfully'));
+        .json(new ApiResponse(200, { item: moderatedItem }, 'Item listing removed successfully'));
 });

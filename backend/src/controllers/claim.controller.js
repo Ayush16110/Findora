@@ -4,6 +4,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { buildPaginationMeta, getPaginationParams } from '../utils/pagination.js';
+import { runInTransaction } from '../utils/transaction.js';
 
 const ITEM_SUMMARY_FIELDS = 'title type status category location eventDate imageUrl';
 
@@ -161,27 +162,27 @@ export const decideClaimStatus = asyncHandler(async (req, res) => {
         throw new ApiError(400, 'Status is required');
     }
 
-    const claim = await Claim.findById(req.params.id);
-    if (!claim) {
-        throw new ApiError(404, 'Claim not found');
-    }
-
-    const isOwner = claim.ownerId.toString() === req.user.id;
-    const isAdmin = req.user.role === 'admin';
-    if (!isOwner && !isAdmin) {
-        throw new ApiError(403, 'Only the listing owner or an admin can decide this claim');
-    }
-
-    if (claim.status !== 'pending') {
-        throw new ApiError(
-            409,
-            `Only pending claims can be decided; current status is ${claim.status}`
-        );
-    }
-
     const decidedAt = new Date();
 
     if (nextStatus === 'rejected') {
+        const claim = await Claim.findById(req.params.id);
+        if (!claim) {
+            throw new ApiError(404, 'Claim not found');
+        }
+
+        const isOwner = extractRefId(claim.ownerId) === req.user.id;
+        const isAdmin = req.user.role === 'admin';
+        if (!isOwner && !isAdmin) {
+            throw new ApiError(403, 'Only the listing owner or an admin can decide this claim');
+        }
+
+        if (claim.status !== 'pending') {
+            throw new ApiError(
+                409,
+                `Only pending claims can be decided; current status is ${claim.status}`
+            );
+        }
+
         const rejectedClaim = await Claim.findOneAndUpdate(
             { _id: claim._id, status: 'pending' },
             { $set: { status: 'rejected', decidedAt } },
@@ -199,48 +200,72 @@ export const decideClaimStatus = asyncHandler(async (req, res) => {
             .json(new ApiResponse(200, { claim: rejectedClaim }, 'Claim rejected successfully'));
     }
 
-    const item = await Item.findOne({ _id: claim.itemId, deletedAt: null }).lean();
-    if (!item) {
-        throw new ApiError(404, 'Associated item not found');
-    }
+    const { claim: acceptedClaim, item: claimedItem } = await runInTransaction(
+        async (session) => {
+            const claim = await Claim.findById(req.params.id).session(session);
+            if (!claim) {
+                throw new ApiError(404, 'Claim not found');
+            }
 
-    if (item.type !== 'found' || item.status !== 'active') {
-        throw new ApiError(409, 'Item is no longer active for claim acceptance');
-    }
+            const isOwner = extractRefId(claim.ownerId) === req.user.id;
+            const isAdmin = req.user.role === 'admin';
+            if (!isOwner && !isAdmin) {
+                throw new ApiError(403, 'Only the listing owner or an admin can decide this claim');
+            }
 
-    // Atomically lock the active found item as claimed before accepting the claim
-    const claimedItem = await Item.findOneAndUpdate(
-        { _id: claim.itemId, deletedAt: null, type: 'found', status: 'active' },
-        { $set: { status: 'claimed' } },
-        { new: true }
-    );
+            if (claim.status !== 'pending') {
+                throw new ApiError(
+                    409,
+                    `Only pending claims can be decided; current status is ${claim.status}`
+                );
+            }
 
-    if (!claimedItem) {
-        throw new ApiError(409, 'Item is no longer active for claim acceptance');
-    }
+            const item = await Item.findOne({ _id: claim.itemId, deletedAt: null }).session(
+                session
+            );
+            if (!item) {
+                throw new ApiError(404, 'Associated item not found');
+            }
 
-    const acceptedClaim = await Claim.findOneAndUpdate(
-        { _id: claim._id, status: 'pending' },
-        { $set: { status: 'accepted', decidedAt } },
-        { new: true }
-    );
+            if (item.type !== 'found' || item.status !== 'active') {
+                throw new ApiError(409, 'Item is no longer active for claim acceptance');
+            }
 
-    if (!acceptedClaim) {
-        // Compensate if the claim was concurrently cancelled/decided before acceptance completed
-        await Item.findOneAndUpdate(
-            { _id: claim.itemId, status: 'claimed' },
-            { $set: { status: 'active' } }
-        );
-        throw new ApiError(409, 'Claim is no longer pending');
-    }
+            const updatedItem = await Item.findOneAndUpdate(
+                { _id: item._id, deletedAt: null, type: 'found', status: 'active' },
+                { $set: { status: 'claimed' } },
+                { new: true, session }
+            );
 
-    await Claim.updateMany(
-        {
-            itemId: claim.itemId,
-            _id: { $ne: acceptedClaim._id },
-            status: 'pending',
+            if (!updatedItem) {
+                throw new ApiError(409, 'Item is no longer active for claim acceptance');
+            }
+
+            const updatedClaim = await Claim.findOneAndUpdate(
+                { _id: claim._id, itemId: item._id, status: 'pending' },
+                { $set: { status: 'accepted', decidedAt } },
+                { new: true, session }
+            );
+
+            if (!updatedClaim) {
+                throw new ApiError(409, 'Claim is no longer pending');
+            }
+
+            await Claim.updateMany(
+                {
+                    itemId: item._id,
+                    _id: { $ne: updatedClaim._id },
+                    status: 'pending',
+                },
+                { $set: { status: 'rejected', decidedAt } },
+                { session }
+            );
+
+            return { claim: updatedClaim, item: updatedItem };
         },
-        { $set: { status: 'rejected', decidedAt } }
+        {
+            conflictMessage: 'Claim acceptance conflicted with a concurrent update. Please retry.',
+        }
     );
 
     await populateClaimDetails(acceptedClaim);
@@ -266,7 +291,7 @@ export const cancelClaim = asyncHandler(async (req, res) => {
         throw new ApiError(404, 'Claim not found');
     }
 
-    if (claim.claimantId.toString() !== req.user.id) {
+    if (extractRefId(claim.claimantId) !== req.user.id) {
         throw new ApiError(403, 'Only the claimant can cancel this claim');
     }
 
