@@ -25,6 +25,7 @@ import { formatDate } from '../../../utils/formatDate';
 import { useAuth } from '../../auth/hooks/useAuth';
 import ClaimForm from '../../claims/components/ClaimForm';
 import ClaimReviewPanel from '../../claims/components/ClaimReviewPanel';
+import LostItemMatchesSection from '../../matches/components/LostItemMatchesSection';
 import {
     useDeleteItemMutation,
     useItemDetailQuery,
@@ -294,6 +295,12 @@ export default function ItemDetailsPage() {
                             </div>
                         )}
                     </Card>
+
+                    {/* AI-Assisted Matching for Owner's Active Lost Report */}
+                    {isAuthenticated &&
+                        user?.id === ownerId &&
+                        item.type === 'lost' &&
+                        item.status === 'active' && <LostItemMatchesSection item={item} />}
 
                     {/* Claim Submission or Review */}
                     {canManage && item.type === 'found' && <ClaimReviewPanel item={item} />}

@@ -143,33 +143,48 @@ Body: `{ "status": "closed" }` or valid transition.
 ## 6. Matching
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| GET | `/matching/:lostItemId` | Lost-report owner | Compute potential found matches |
+| POST | `/matches/:lostItemId` | Lost-report owner | Compute potential found matches |
 
-### GET `/matching/:lostItemId`
-- Lost report must exist, be active, be type `lost` and owned by caller.
-- Candidate set: active found reports, exclude deleted, bounded and pre-filtered.
-- AI output is advisory.
-- Return structured matches with item reference, score/relevance and short reason.
-- Revalidate candidates after AI response.
+### POST `/matches/:lostItemId`
+- Source lost report must exist, be `active`, be `type=lost`, not deleted, and owned by the authenticated caller (`403` for non-owners, `400` for found items or invalid ObjectId, `404` when missing, `409` when inactive).
+- Candidate set: active `found` reports (`deletedAt=null`, excluding caller's own listings), prioritized by same category + keyword/location/timeline compatibility with controlled category broadening up to `AI_MATCH_CANDIDATE_LIMIT` (default `20`, max `30`).
+- Short-circuits with empty matches (`candidateCount: 0, matches: []`) without calling AI if no eligible candidates exist.
+- AI output is strictly **advisory**: returns structured matches (`itemId`, `score` `25..100`, server-derived `confidence`, bounded `reason`, `matchingAttributes`, `contradictions`, and public candidate `item` summary).
+- Revalidates returned candidate IDs in DB post-AI to exclude claimed/closed/deleted items; discards fabricated or duplicate IDs.
 - No match persistence required for MVP.
-- Rate limit this endpoint.
+- Rate limited per authenticated user (`10` requests per `15` minutes -> `429`), with controlled `503` on provider timeout or unavailability.
 
 Example:
 ```json
 {
   "success": true,
+  "message": "Potential matches retrieved successfully",
   "data": {
+    "sourceItemId": "LOST_ITEM_ID",
+    "candidateCount": 8,
     "matches": [
       {
-        "item": { "id": "ITEM_ID", "title": "Found wallet", "location": "Library", "eventDate": "2026-11-24" },
-        "score": 82,
-        "reason": "Similar item type, colour and context"
+        "itemId": "FOUND_ITEM_ID",
+        "score": 87,
+        "confidence": "high",
+        "reason": "Matching item type, color details, and library location.",
+        "matchingAttributes": ["category", "description", "location"],
+        "contradictions": [],
+        "item": {
+          "_id": "FOUND_ITEM_ID",
+          "type": "found",
+          "title": "Found wallet",
+          "location": "Library",
+          "eventDate": "2026-11-24T00:00:00.000Z",
+          "status": "active",
+          "userId": { "_id": "USER_ID", "name": "Finder" }
+        }
       }
     ]
   }
 }
 ```
-Score is a heuristic relevance score, not a probability of ownership.
+Score (`0..100`, results `< 25` omitted) is a heuristic similarity score (`>= 75` high, `>= 45` moderate, `>= 25` low), not a probability of ownership.
 
 ## 7. Claims
 | Method | Endpoint | Access | Purpose |

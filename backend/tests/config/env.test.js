@@ -16,6 +16,11 @@ describe('env configuration validation', () => {
             jwtExpiresIn: '7d',
             cookieName: 'findora_token',
             cookieSameSite: 'lax',
+            aiApiKey: '',
+            aiModel: 'gemini-3.1-flash-lite',
+            aiRequestTimeout: 15000,
+            aiMatchCandidateLimit: 20,
+            aiMatchResultLimit: 5,
         });
     });
 
@@ -27,6 +32,11 @@ describe('env configuration validation', () => {
             MONGODB_URI: 'mongodb+srv://cluster.example.com/findora',
             JWT_SECRET: strongSecret,
             JWT_EXPIRES_IN: '12h',
+            AI_API_KEY: 'test-gemini-key',
+            AI_MODEL: 'gemini-3.1-flash-lite',
+            AI_REQUEST_TIMEOUT: '10000',
+            AI_MATCH_CANDIDATE_LIMIT: '25',
+            AI_MATCH_RESULT_LIMIT: '6',
         });
 
         expect(result.port).toBe(8080);
@@ -37,6 +47,10 @@ describe('env configuration validation', () => {
             'https://findora-preview.vercel.app',
         ]);
         expect(result.cookieSameSite).toBe('none');
+        expect(result.aiApiKey).toBe('test-gemini-key');
+        expect(result.aiRequestTimeout).toBe(10000);
+        expect(result.aiMatchCandidateLimit).toBe(25);
+        expect(result.aiMatchResultLimit).toBe(6);
     });
 
     it('rejects missing or weak secrets and missing URL/URI in production', () => {
@@ -83,7 +97,7 @@ describe('env configuration validation', () => {
         ).toThrow('CLIENT_URL');
     });
 
-    it('rejects invalid NODE_ENV, PORT, MONGODB_URI scheme, CLIENT_URL, COOKIE_SAME_SITE, and JWT_EXPIRES_IN', () => {
+    it('rejects invalid NODE_ENV, PORT, MONGODB_URI scheme, CLIENT_URL, COOKIE_SAME_SITE, JWT_EXPIRES_IN, and AI env bounds', () => {
         expect(() => validateEnv({ NODE_ENV: 'staging' })).toThrow('NODE_ENV');
         expect(() => validateEnv({ PORT: 'not-a-port' })).toThrow('PORT');
         expect(() => validateEnv({ PORT: '70000' })).toThrow('PORT');
@@ -94,5 +108,11 @@ describe('env configuration validation', () => {
         expect(() => validateEnv({ JWT_SECRET: '   ' })).toThrow('JWT_SECRET');
         expect(() => validateEnv({ JWT_EXPIRES_IN: 'forever' })).toThrow('JWT_EXPIRES_IN');
         expect(() => validateEnv({ COOKIE_SAME_SITE: 'invalid' })).toThrow('COOKIE_SAME_SITE');
+        expect(() => validateEnv({ AI_API_KEY: '   ' })).toThrow('AI_API_KEY');
+        expect(() => validateEnv({ AI_REQUEST_TIMEOUT: '200' })).toThrow('AI_REQUEST_TIMEOUT');
+        expect(() => validateEnv({ AI_MATCH_CANDIDATE_LIMIT: '50' })).toThrow(
+            'AI_MATCH_CANDIDATE_LIMIT'
+        );
+        expect(() => validateEnv({ AI_MATCH_RESULT_LIMIT: '0' })).toThrow('AI_MATCH_RESULT_LIMIT');
     });
 });

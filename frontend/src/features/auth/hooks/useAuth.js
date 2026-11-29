@@ -52,6 +52,9 @@ export function useAuth() {
         onSettled: () => {
             dispatch(clearAuth());
             queryClient.removeQueries({ queryKey: ['users'] });
+            queryClient.removeQueries({ queryKey: ['matches'] });
+            queryClient.removeQueries({ queryKey: ['claims'] });
+            queryClient.removeQueries({ queryKey: ['admin'] });
         },
         onSuccess: () => {
             dispatch(addToast({ type: 'info', message: 'You have been logged out.' }));

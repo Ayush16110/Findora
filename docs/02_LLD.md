@@ -42,17 +42,17 @@ Controllers should remain thin. Business rules belong in services, not UI or rou
 - Validate page/limit and impose a maximum limit.
 - Use MongoDB indexes and text search/regex strategy appropriate to the MVP; do not accept raw MongoDB operators from clients.
 
-### Matching
-1. Authenticate user.
-2. Fetch lost report.
-3. Verify report belongs to user and is active.
-4. Retrieve active found candidates, exclude own listing where appropriate, constrain by category/date/context and candidate count.
-5. Build provider-neutral comparison payload.
-6. Call AI adapter with bounded input.
-7. Parse structured output.
-8. Validate scores/reasons/IDs and sanitize output.
-9. Re-check candidate eligibility in DB.
-10. Return matches; do not let AI directly write database state.
+### Matching (`POST /api/v1/matches/:lostItemId`)
+1. Authenticate user and apply per-user rate limiting (`matchingRateLimiter`).
+2. Validate `lostItemId` ObjectId and fetch source lost report (`deletedAt: null`).
+3. Verify `type === 'lost'`, `userId === req.user.id` (`403` otherwise), and `status === 'active'` (`409` otherwise).
+4. Deterministically retrieve bounded active found candidates (`deletedAt: null`, excluding own listings), prioritizing same-category + keyword/location/date compatibility with bounded cross-category broadening (`AI_MATCH_CANDIDATE_LIMIT`).
+5. Short-circuit cleanly (`matches: []`) when candidate pool is empty.
+6. Build sanitized minimal payload (`itemId`, `type`, `title`, `description`, `category`, `location`, `eventDate`; zero emails, IDs, or secrets).
+7. Call Gemini provider adapter (`matching.provider.js`) with separated `systemInstruction` (prompt-injection defense), `x-goog-api-key` header, `AbortController` timeout (`AI_REQUEST_TIMEOUT`), and strict `responseSchema`.
+8. Re-check returned candidate IDs in DB (`type: 'found', status: 'active', deletedAt: null`) so concurrently claimed/closed/deleted items are excluded.
+9. Validate, deduplicate, omit `< 25` noise, deterministically compute `confidence` (`high >= 75`, `moderate >= 45`, `low >= 25`), sort descending, and limit to `AI_MATCH_RESULT_LIMIT`.
+10. Return stateless suggestions without mutating any listing or claim records.
 
 ### Claims
 - Create only against active found items.
