@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import adminRoutes from './admin.routes.js';
 import authRoutes from './auth.routes.js';
 import claimRoutes from './claim.routes.js';
 import healthRoutes from './health.routes.js';
@@ -12,5 +13,6 @@ router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
 router.use('/items', itemRoutes);
 router.use('/claims', claimRoutes);
+router.use('/admin', adminRoutes);
 
 export default router;

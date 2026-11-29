@@ -19,6 +19,12 @@ export const CLAIM_STATUSES = ['pending', 'accepted', 'rejected', 'cancelled'];
 
 export const CLAIM_ROLES = ['claimant', 'owner', 'all'];
 
+export const USER_ROLES = ['user', 'admin'];
+
+export const ACCOUNT_STATUSES = ['active', 'suspended'];
+
+export const ADMIN_ITEM_MODERATION_FILTERS = ['all', 'live', 'removed'];
+
 export const DEFAULT_PAGE = 1;
 export const DEFAULT_LIMIT = 10;
 export const MAX_LIMIT = 50;
