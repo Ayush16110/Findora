@@ -40,9 +40,15 @@ export default function Navbar() {
                 </Link>
 
                 {/* Desktop Navigation */}
-                <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
-                    <NavLink to="/" end className={linkClasses}>
-                        Home
+                <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+                    <NavLink to="/browse" className={linkClasses}>
+                        Browse Items
+                    </NavLink>
+                    <NavLink to="/report/lost" className={linkClasses}>
+                        Report Lost
+                    </NavLink>
+                    <NavLink to="/report/found" className={linkClasses}>
+                        Report Found
                     </NavLink>
                     {!isAuthenticated && (
                         <a
@@ -63,15 +69,12 @@ export default function Navbar() {
                             <NavLink to="/dashboard/claims" className={linkClasses}>
                                 My Claims
                             </NavLink>
-                            <NavLink to="/dashboard/profile" className={linkClasses}>
-                                Profile
-                            </NavLink>
                         </>
                     )}
                 </nav>
 
                 {/* Desktop Right Actions */}
-                <div className="hidden items-center gap-2.5 md:flex">
+                <div className="hidden items-center gap-2.5 lg:flex">
                     {!loading && isAuthenticated && (
                         <>
                             <Link
@@ -119,7 +122,7 @@ export default function Navbar() {
                 {/* Mobile Menu Button */}
                 <button
                     type="button"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#334155] hover:bg-[#F1F5F9] md:hidden"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#334155] hover:bg-[#F1F5F9] lg:hidden"
                     onClick={() => setMobileOpen((prev) => !prev)}
                     aria-expanded={mobileOpen}
                     aria-controls="mobile-nav-menu"
@@ -133,16 +136,29 @@ export default function Navbar() {
             {mobileOpen && (
                 <div
                     id="mobile-nav-menu"
-                    className="border-t border-[#E2E8F0] bg-white px-4 py-4 md:hidden"
+                    className="border-t border-[#E2E8F0] bg-white px-4 py-4 lg:hidden"
                 >
                     <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
                         <NavLink
-                            to="/"
-                            end
+                            to="/browse"
                             className={linkClasses}
                             onClick={() => setMobileOpen(false)}
                         >
-                            Home
+                            Browse Items
+                        </NavLink>
+                        <NavLink
+                            to="/report/lost"
+                            className={linkClasses}
+                            onClick={() => setMobileOpen(false)}
+                        >
+                            Report Lost
+                        </NavLink>
+                        <NavLink
+                            to="/report/found"
+                            className={linkClasses}
+                            onClick={() => setMobileOpen(false)}
+                        >
+                            Report Found
                         </NavLink>
                         {!isAuthenticated && (
                             <a

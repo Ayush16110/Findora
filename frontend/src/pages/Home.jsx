@@ -2,7 +2,6 @@ import { ArrowRight, CheckCircle2, FileSearch, ShieldCheck, Sparkles } from 'luc
 import { Link } from 'react-router-dom';
 import Badge from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
-import { useAuth } from '../features/auth/hooks/useAuth';
 
 const HOW_IT_WORKS = [
     {
@@ -47,8 +46,6 @@ const TRUST_PILLARS = [
 ];
 
 export default function Home() {
-    const { isAuthenticated, user } = useAuth();
-
     return (
         <div className="space-y-14 pb-6">
             {/* Hero Section */}
@@ -70,39 +67,25 @@ export default function Home() {
                     </p>
 
                     <div className="flex flex-wrap items-center gap-3 pt-1">
-                        {isAuthenticated ? (
-                            <>
-                                <Link
-                                    to="/dashboard"
-                                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#115E59]"
-                                >
-                                    Open Dashboard ({user?.name})
-                                    <ArrowRight size={16} aria-hidden="true" />
-                                </Link>
-                                <Link
-                                    to="/dashboard/reports"
-                                    className="inline-flex h-11 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
-                                >
-                                    My Reports
-                                </Link>
-                            </>
-                        ) : (
-                            <>
-                                <Link
-                                    to="/register"
-                                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#115E59]"
-                                >
-                                    Create Account
-                                    <ArrowRight size={16} aria-hidden="true" />
-                                </Link>
-                                <Link
-                                    to="/login"
-                                    className="inline-flex h-11 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
-                                >
-                                    Log In
-                                </Link>
-                            </>
-                        )}
+                        <Link
+                            to="/report/lost"
+                            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#115E59]"
+                        >
+                            Report Lost Item
+                            <ArrowRight size={16} aria-hidden="true" />
+                        </Link>
+                        <Link
+                            to="/browse?type=found"
+                            className="inline-flex h-11 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+                        >
+                            Browse Found Items
+                        </Link>
+                        <Link
+                            to="/report/found"
+                            className="inline-flex h-11 items-center justify-center px-2 text-sm font-semibold text-[#0F766E] hover:underline"
+                        >
+                            Report Found Item
+                        </Link>
                     </div>
                 </div>
 
