@@ -1,144 +1,217 @@
-import { useEffect, useState } from 'react';
+import { ArrowRight, CheckCircle2, FileSearch, ShieldCheck, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
-import { getHealth } from '../services/api';
+import Badge from '../components/ui/Badge';
+import { Card } from '../components/ui/Card';
+import { useAuth } from '../features/auth/hooks/useAuth';
 
-const MVP_MODULES = [
+const HOW_IT_WORKS = [
     {
         step: '01',
-        title: 'Accounts & Profile',
-        status: 'Ready',
+        title: 'Publish a structured report',
         description:
-            'Register, sign in securely with HttpOnly session cookies, and manage your display profile.',
+            'Share clear item details, category, descriptive location, and date instead of burying posts in group chats.',
+        Icon: FileSearch,
     },
     {
         step: '02',
-        title: 'Lost & Found Reports',
-        status: 'My Items Ready',
+        title: 'Review AI-assisted suggestions',
         description:
-            'Publish structured lost or found item reports with optional images and track your listings.',
+            'Request advisory candidate matches comparing your active lost report against eligible found listings.',
+        Icon: Sparkles,
     },
     {
         step: '03',
-        title: 'AI-Assisted Matching',
-        status: 'Planned',
+        title: 'Verify ownership & recover',
         description:
-            'Compare active lost reports against eligible found candidates with explainable relevance suggestions.',
+            'Submit a verification message to the finder, track claim decisions, and confirm safe handover.',
+        Icon: CheckCircle2,
+    },
+];
+
+const TRUST_PILLARS = [
+    {
+        title: 'Privacy-first listings',
+        description:
+            'Personal email addresses and verification messages are never exposed on public item pages.',
     },
     {
-        step: '04',
-        title: 'Controlled Claims',
-        status: 'My Claims Ready',
+        title: 'Advisory AI matching',
         description:
-            'Submit ownership verification messages and let listing owners accept, reject, or track recovery.',
+            'Match suggestions explain why two reports look similar—never auto-claiming or replacing human review.',
+    },
+    {
+        title: 'Controlled claim lifecycle',
+        description:
+            'Only listing owners can accept or reject pending claims, preventing duplicate or unauthorized handovers.',
     },
 ];
 
 export default function Home() {
     const { isAuthenticated, user } = useAuth();
-    const [health, setHealth] = useState({ state: 'loading', data: null, error: null });
-
-    useEffect(() => {
-        let active = true;
-
-        getHealth()
-            .then((res) => {
-                if (active) {
-                    setHealth({ state: 'ready', data: res.data, error: null });
-                }
-            })
-            .catch((err) => {
-                if (active) {
-                    setHealth({ state: 'error', data: null, error: err.message });
-                }
-            });
-
-        return () => {
-            active = false;
-        };
-    }, []);
-
-    const isDbConnected = health.data?.database === 'connected';
 
     return (
-        <section className="home">
-            <div className="hero">
-                <span className="hero-eyebrow">AI-Assisted Lost &amp; Found Portal</span>
-                <h1>Recover lost belongings with structured matching &amp; verified claims.</h1>
-                <p className="subtitle">
-                    Findora centralizes lost and found reports, replaces scattered chat posts, and
-                    guides owners and finders through a controlled verification workflow.
-                </p>
+        <div className="space-y-14 pb-6">
+            {/* Hero Section */}
+            <section className="grid items-center gap-8 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-10 lg:grid-cols-12">
+                <div className="space-y-5 lg:col-span-7">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[#99F6E4] bg-[#E6F4F1] px-3 py-1 text-xs font-semibold text-[#0F766E]">
+                        <Sparkles size={14} aria-hidden="true" />
+                        Campus Lost &amp; Found Recovery
+                    </span>
 
-                <div className="hero-actions">
-                    {isAuthenticated ? (
-                        <>
-                            <Link to="/dashboard" className="btn btn-primary">
-                                Open Dashboard ({user?.name})
-                            </Link>
-                            <Link to="/my-items" className="btn btn-secondary">
-                                My Items
-                            </Link>
-                            <Link to="/my-claims" className="btn btn-secondary">
-                                My Claims
-                            </Link>
-                        </>
-                    ) : (
-                        <>
-                            <Link to="/register" className="btn btn-primary">
-                                Get Started
-                            </Link>
-                            <Link to="/login" className="btn btn-secondary">
-                                Log In
-                            </Link>
-                        </>
-                    )}
-                </div>
+                    <h1 className="text-3xl font-extrabold tracking-tight text-[#0F172A] sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+                        Find lost belongings faster with structured reports and verified claims.
+                    </h1>
 
-                <div className="status-card" aria-live="polite">
-                    <span
-                        className={`status-dot ${
-                            health.state === 'ready'
-                                ? isDbConnected
-                                    ? 'dot-ok'
-                                    : 'dot-warn'
-                                : health.state === 'error'
-                                  ? 'dot-err'
-                                  : ''
-                        }`}
-                        aria-hidden="true"
-                    />
-                    <span>
-                        <strong>API:</strong>{' '}
-                        {health.state === 'loading' && 'Checking /api/v1/health...'}
-                        {health.state === 'ready' && (
+                    <p className="max-w-xl text-base leading-relaxed text-[#475569]">
+                        Findora brings scattered lost-and-found notices into one searchable portal,
+                        surfaces potential matches with AI assistance, and protects ownership
+                        verification.
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                        {isAuthenticated ? (
                             <>
-                                <span className="status-ok">Connected</span> —{' '}
-                                <strong>Database:</strong>{' '}
-                                <span className={isDbConnected ? 'status-ok' : 'status-warn'}>
-                                    {health.data?.database}
-                                </span>
+                                <Link
+                                    to="/dashboard"
+                                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#115E59]"
+                                >
+                                    Open Dashboard ({user?.name})
+                                    <ArrowRight size={16} aria-hidden="true" />
+                                </Link>
+                                <Link
+                                    to="/dashboard/reports"
+                                    className="inline-flex h-11 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+                                >
+                                    My Reports
+                                </Link>
+                            </>
+                        ) : (
+                            <>
+                                <Link
+                                    to="/register"
+                                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#115E59]"
+                                >
+                                    Create Account
+                                    <ArrowRight size={16} aria-hidden="true" />
+                                </Link>
+                                <Link
+                                    to="/login"
+                                    className="inline-flex h-11 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+                                >
+                                    Log In
+                                </Link>
                             </>
                         )}
-                        {health.state === 'error' && (
-                            <span className="status-err">Unavailable ({health.error})</span>
-                        )}
-                    </span>
+                    </div>
                 </div>
-            </div>
 
-            <div className="module-grid">
-                {MVP_MODULES.map((mod) => (
-                    <article key={mod.title} className="module-card">
-                        <div className="module-card-top">
-                            <span className="module-step">{mod.step}</span>
-                            <span className="badge badge-neutral">{mod.status}</span>
+                {/* Illustrative Product Preview (explicitly labeled as sample preview) */}
+                <div className="lg:col-span-5">
+                    <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:p-5">
+                        <div className="mb-3 flex items-center justify-between">
+                            <span className="text-xs font-semibold tracking-wide text-[#64748B] uppercase">
+                                Sample Workflow Preview
+                            </span>
+                            <Badge status="potential-match" label="Advisory Match" />
                         </div>
-                        <h2>{mod.title}</h2>
-                        <p>{mod.description}</p>
-                    </article>
-                ))}
-            </div>
-        </section>
+
+                        <div className="space-y-3">
+                            <div className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+                                <div className="mb-1.5 flex items-center justify-between gap-2">
+                                    <p className="text-sm font-semibold text-[#0F172A]">
+                                        Black Wireless Earbuds Case
+                                    </p>
+                                    <Badge status="found" />
+                                </div>
+                                <p className="text-xs text-[#475569]">
+                                    Central Library • 2nd Floor Study Zone
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl border border-[#99F6E4] bg-[#E6F4F1] p-4">
+                                <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
+                                    <Sparkles size={14} aria-hidden="true" />
+                                    Why Findora flagged this suggestion
+                                </div>
+                                <p className="text-xs leading-relaxed text-[#134E4A]">
+                                    Matches your Electronics lost report by item type, dark finish,
+                                    and library location reported on the same afternoon.
+                                </p>
+                            </div>
+
+                            <div className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs">
+                                <span className="font-medium text-[#334155]">
+                                    Verification claim status
+                                </span>
+                                <Badge status="pending" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* How It Works */}
+            <section id="how-it-works" className="space-y-6">
+                <div className="max-w-2xl">
+                    <h2 className="text-2xl font-bold tracking-tight text-[#0F172A]">
+                        How Findora works
+                    </h2>
+                    <p className="mt-1.5 text-sm text-[#475569] sm:text-base">
+                        A clear three-step recovery path built for campus communities.
+                    </p>
+                </div>
+
+                <div className="grid gap-5 md:grid-cols-3">
+                    {HOW_IT_WORKS.map(({ step, title, description, Icon }) => (
+                        <Card key={step} className="flex flex-col justify-between">
+                            <div>
+                                <div className="mb-4 flex items-center justify-between">
+                                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#0F766E]">
+                                        <Icon size={20} aria-hidden="true" />
+                                    </span>
+                                    <span className="text-xs font-bold text-[#64748B]">{step}</span>
+                                </div>
+                                <h3 className="text-base font-semibold text-[#0F172A]">{title}</h3>
+                                <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+                                    {description}
+                                </p>
+                            </div>
+                        </Card>
+                    ))}
+                </div>
+            </section>
+
+            {/* Trust & Safety */}
+            <section className="rounded-2xl border border-[#E2E8F0] bg-[#E6F4F1]/60 p-6 sm:p-8">
+                <div className="mb-6 flex items-center gap-2.5">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F766E] text-white">
+                        <ShieldCheck size={18} aria-hidden="true" />
+                    </span>
+                    <div>
+                        <h2 className="text-xl font-bold tracking-tight text-[#0F172A]">
+                            Built for trust &amp; privacy
+                        </h2>
+                        <p className="text-sm text-[#475569]">
+                            Practical safeguards so students can recover items safely.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-3">
+                    {TRUST_PILLARS.map((pillar) => (
+                        <div
+                            key={pillar.title}
+                            className="rounded-xl border border-[#CBD5E1]/70 bg-white p-5"
+                        >
+                            <h3 className="text-sm font-semibold text-[#0F172A]">{pillar.title}</h3>
+                            <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+                                {pillar.description}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+            </section>
+        </div>
     );
 }
