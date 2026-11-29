@@ -14,7 +14,7 @@ import {
     ITEM_TYPES,
 } from '../../../constants/itemConstants';
 import ItemCard from '../components/ItemCard';
-import { useItemsQuery } from '../hooks/useItemQueries';
+import { useSearchItemsQuery } from '../../search/hooks/useSearchQueries';
 
 const LIMIT = 9;
 
@@ -26,6 +26,8 @@ export default function BrowseItemsPage() {
     const categoryParam = searchParams.get('category') || '';
     const locationParam = searchParams.get('location') || '';
     const statusParam = searchParams.get('status') || 'active';
+    const dateFromParam = searchParams.get('dateFrom') || '';
+    const dateToParam = searchParams.get('dateTo') || '';
     const sortParam = searchParams.get('sort') || 'newest';
     const pageParam = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10) || 1);
 
@@ -37,16 +39,25 @@ export default function BrowseItemsPage() {
         setLocationInput(locationParam);
     }, [qParam, locationParam]);
 
-    const { data, isLoading, isError, error, refetch } = useItemsQuery({
-        q: qParam,
-        type: typeParam,
-        category: categoryParam,
-        location: locationParam,
-        status: statusParam,
-        sort: sortParam,
-        page: pageParam,
-        limit: LIMIT,
-    });
+    const hasInvalidDateRange = Boolean(
+        dateFromParam && dateToParam && dateFromParam > dateToParam
+    );
+
+    const { data, isLoading, isError, error, refetch } = useSearchItemsQuery(
+        {
+            q: qParam,
+            type: typeParam,
+            category: categoryParam,
+            location: locationParam,
+            status: statusParam,
+            dateFrom: dateFromParam,
+            dateTo: dateToParam,
+            sort: sortParam,
+            page: pageParam,
+            limit: LIMIT,
+        },
+        { enabled: !hasInvalidDateRange }
+    );
 
     const items = data?.items || [];
     const pagination = data?.pagination || null;
@@ -57,6 +68,8 @@ export default function BrowseItemsPage() {
         categoryParam ||
         locationParam ||
         statusParam !== 'active' ||
+        dateFromParam ||
+        dateToParam ||
         sortParam !== 'newest'
     );
 
@@ -175,7 +188,7 @@ export default function BrowseItemsPage() {
                     </div>
                 </div>
 
-                <div className="grid gap-3 border-t border-[#F1F5F9] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-3 border-t border-[#F1F5F9] pt-4 sm:grid-cols-2 lg:grid-cols-6">
                     <Select
                         id="browse-type"
                         label="Type"
@@ -229,6 +242,40 @@ export default function BrowseItemsPage() {
                             </option>
                         ))}
                     </Select>
+
+                    <div className="space-y-1.5">
+                        <label
+                            htmlFor="browse-date-from"
+                            className="block text-sm font-semibold text-[#1E293B]"
+                        >
+                            From Date
+                        </label>
+                        <input
+                            id="browse-date-from"
+                            type="date"
+                            value={dateFromParam}
+                            max={dateToParam || undefined}
+                            onChange={(e) => updateParams({ dateFrom: e.target.value, page: 1 })}
+                            className="block w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A] hover:border-[#94A3B8] focus:border-[#0F766E]"
+                        />
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <label
+                            htmlFor="browse-date-to"
+                            className="block text-sm font-semibold text-[#1E293B]"
+                        >
+                            To Date
+                        </label>
+                        <input
+                            id="browse-date-to"
+                            type="date"
+                            value={dateToParam}
+                            min={dateFromParam || undefined}
+                            onChange={(e) => updateParams({ dateTo: e.target.value, page: 1 })}
+                            className="block w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A] hover:border-[#94A3B8] focus:border-[#0F766E]"
+                        />
+                    </div>
                 </div>
 
                 {hasActiveFilters && (
@@ -241,14 +288,18 @@ export default function BrowseItemsPage() {
                 )}
             </form>
 
-            {isError && (
+            {hasInvalidDateRange && (
+                <ErrorBanner message="Start date cannot be later than end date. Clear or adjust the date range to search." />
+            )}
+
+            {isError && !hasInvalidDateRange && (
                 <ErrorBanner
                     message={error?.message || 'Failed to load items'}
                     onRetry={() => refetch()}
                 />
             )}
 
-            {isLoading && (
+            {isLoading && !hasInvalidDateRange && (
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                     {Array.from({ length: 6 }).map((_, idx) => (
                         <CardSkeleton key={idx} lines={3} />
@@ -256,7 +307,7 @@ export default function BrowseItemsPage() {
                 </div>
             )}
 
-            {!isLoading && !isError && items.length === 0 && (
+            {!hasInvalidDateRange && !isLoading && !isError && items.length === 0 && (
                 <EmptyState
                     icon={SearchX}
                     title="No matching items found"
@@ -282,7 +333,7 @@ export default function BrowseItemsPage() {
                 />
             )}
 
-            {!isLoading && items.length > 0 && (
+            {!hasInvalidDateRange && !isLoading && !isError && items.length > 0 && (
                 <>
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                         {items.map((item) => (

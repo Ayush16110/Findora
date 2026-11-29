@@ -90,6 +90,7 @@ export function useRemoveAdminItemMutation() {
             queryClient.invalidateQueries({ queryKey: ['admin', 'items'] });
             queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.overview });
             queryClient.invalidateQueries({ queryKey: ['items'] });
+            queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['users', 'my-items'] });
             queryClient.invalidateQueries({ queryKey: ['claims'] });
             queryClient.invalidateQueries({ queryKey: ['users', 'my-claims'] });

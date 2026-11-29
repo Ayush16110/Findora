@@ -72,6 +72,7 @@ export function useDecideClaimStatusMutation() {
             queryClient.invalidateQueries({ queryKey: CLAIM_QUERY_KEYS.all });
             queryClient.invalidateQueries({ queryKey: ['users', 'my-claims'] });
             queryClient.invalidateQueries({ queryKey: ['items'] });
+            queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['users', 'my-items'] });
 
             const decidedStatus = res.data?.claim?.status || variables.status;

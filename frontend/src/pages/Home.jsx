@@ -1,6 +1,8 @@
-import { ArrowRight, CheckCircle2, FileSearch, ShieldCheck, Sparkles } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { ArrowRight, CheckCircle2, FileSearch, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import Badge from '../components/ui/Badge';
+import Button from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 
 const HOW_IT_WORKS = [
@@ -46,6 +48,15 @@ const TRUST_PILLARS = [
 ];
 
 export default function Home() {
+    const [quickQuery, setQuickQuery] = useState('');
+    const navigate = useNavigate();
+
+    function handleQuickSearch(e) {
+        e.preventDefault();
+        const trimmed = quickQuery.trim();
+        navigate(trimmed ? `/browse?q=${encodeURIComponent(trimmed)}` : '/browse');
+    }
+
     return (
         <div className="space-y-14 pb-6">
             {/* Hero Section */}
@@ -65,6 +76,35 @@ export default function Home() {
                         surfaces potential matches with AI assistance, and protects ownership
                         verification.
                     </p>
+
+                    <form
+                        onSubmit={handleQuickSearch}
+                        role="search"
+                        aria-label="Quick item search"
+                        className="flex max-w-xl flex-col gap-2.5 sm:flex-row"
+                    >
+                        <div className="relative flex flex-1 items-center">
+                            <Search
+                                size={16}
+                                className="pointer-events-none absolute left-3.5 text-[#64748B]"
+                                aria-hidden="true"
+                            />
+                            <label htmlFor="home-quick-search" className="sr-only">
+                                Search lost and found items
+                            </label>
+                            <input
+                                id="home-quick-search"
+                                type="search"
+                                value={quickQuery}
+                                onChange={(e) => setQuickQuery(e.target.value)}
+                                placeholder="Search keys, ID card, laptop charger, library..."
+                                className="block h-11 w-full rounded-xl border border-[#CBD5E1] bg-white py-2 pl-10 pr-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] hover:border-[#94A3B8] focus:border-[#0F766E]"
+                            />
+                        </div>
+                        <Button type="submit" size="lg" className="shrink-0">
+                            Search Items
+                        </Button>
+                    </form>
 
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                         <Link
