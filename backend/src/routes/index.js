@@ -4,6 +4,7 @@ import authRoutes from './auth.routes.js';
 import claimRoutes from './claim.routes.js';
 import healthRoutes from './health.routes.js';
 import itemRoutes from './item.routes.js';
+import searchRoutes from './search.routes.js';
 import userRoutes from './user.routes.js';
 
 const router = Router();
@@ -12,6 +13,7 @@ router.use('/health', healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
 router.use('/items', itemRoutes);
+router.use('/search', searchRoutes);
 router.use('/claims', claimRoutes);
 router.use('/admin', adminRoutes);
 
