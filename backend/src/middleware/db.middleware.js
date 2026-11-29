@@ -12,4 +12,3 @@ export function requireDb(req, res, next) {
     }
     return next();
 }
-
