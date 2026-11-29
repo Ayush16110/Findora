@@ -4,7 +4,10 @@ import {
     Clock,
     PackageCheck,
     Search,
+    ShieldCheck,
     Sparkles,
+    Trash2,
+    User,
     XCircle,
 } from 'lucide-react';
 
@@ -68,6 +71,21 @@ const BADGE_STYLES = {
         label: 'Cancelled',
         classes: 'border-[#CBD5E1] bg-[#F1F5F9] text-[#334155]',
         Icon: XCircle,
+    },
+    admin: {
+        label: 'Admin',
+        classes: 'border-[#99F6E4] bg-[#E6F4F1] text-[#0F766E]',
+        Icon: ShieldCheck,
+    },
+    user: {
+        label: 'User',
+        classes: 'border-[#CBD5E1] bg-[#F1F5F9] text-[#334155]',
+        Icon: User,
+    },
+    removed: {
+        label: 'Removed',
+        classes: 'border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]',
+        Icon: Trash2,
     },
 };
 

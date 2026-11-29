@@ -69,6 +69,11 @@ export default function Navbar() {
                             <NavLink to="/dashboard/claims" className={linkClasses}>
                                 My Claims
                             </NavLink>
+                            {user?.role === 'admin' && (
+                                <NavLink to="/admin" className={linkClasses}>
+                                    Admin
+                                </NavLink>
+                            )}
                         </>
                     )}
                 </nav>
@@ -193,6 +198,15 @@ export default function Navbar() {
                                 >
                                     My Claims
                                 </NavLink>
+                                {user?.role === 'admin' && (
+                                    <NavLink
+                                        to="/admin"
+                                        className={linkClasses}
+                                        onClick={() => setMobileOpen(false)}
+                                    >
+                                        Admin
+                                    </NavLink>
+                                )}
                                 <NavLink
                                     to="/dashboard/profile"
                                     className={linkClasses}
