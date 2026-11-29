@@ -230,22 +230,37 @@ export default function DashboardPage() {
 
                     {!claimsQuery.isLoading && recentClaims.length > 0 && (
                         <ul className="divide-y divide-[#E2E8F0]">
-                            {recentClaims.map((claim) => (
-                                <li
-                                    key={claim._id}
-                                    className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="truncate text-sm font-semibold text-[#0F172A]">
-                                            {claim.itemId?.title || 'Found Item'}
-                                        </p>
-                                        <p className="truncate text-xs text-[#64748B]">
-                                            {claim.message}
-                                        </p>
-                                    </div>
-                                    <Badge status={claim.status} className="shrink-0" />
-                                </li>
-                            ))}
+                            {recentClaims.map((claim) => {
+                                const claimItemId =
+                                    typeof claim.itemId === 'object'
+                                        ? claim.itemId?._id
+                                        : claim.itemId;
+                                return (
+                                    <li
+                                        key={claim._id}
+                                        className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                    >
+                                        <div className="min-w-0">
+                                            {claimItemId ? (
+                                                <Link
+                                                    to={`/items/${claimItemId}`}
+                                                    className="block truncate text-sm font-semibold text-[#0F172A] hover:text-[#0F766E]"
+                                                >
+                                                    {claim.itemId?.title || 'Found Item'}
+                                                </Link>
+                                            ) : (
+                                                <p className="truncate text-sm font-semibold text-[#0F172A]">
+                                                    {claim.itemId?.title || 'Found Item'}
+                                                </p>
+                                            )}
+                                            <p className="truncate text-xs text-[#64748B]">
+                                                {claim.message}
+                                            </p>
+                                        </div>
+                                        <Badge status={claim.status} className="shrink-0" />
+                                    </li>
+                                );
+                            })}
                         </ul>
                     )}
                 </Card>
