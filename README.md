@@ -260,10 +260,43 @@ The React app runs at `http://localhost:5173` and proxies `/api` requests to `ht
 |---|---|---|
 | `backend/` | `npm run dev` | Start Express server with `nodemon` |
 | `backend/` | `npm start` | Start Express server in standard mode |
+| `backend/` | `npm test` | Run backend unit & route tests with Jest |
 | `backend/` | `npm run format` / `format:check` | Format or check `src/**/*.js` with Prettier |
 | `frontend/` | `npm run dev` | Start Vite dev server |
 | `frontend/` | `npm run build` | Build production bundle into `dist/` |
 | `frontend/` | `npm run format` / `format:check` | Format or check `src/**/*.{js,jsx,css}` with Prettier |
+
+---
+
+## Production Deployment (Render + Vercel)
+
+### 1. Database (MongoDB Atlas)
+- Provision a MongoDB Atlas cluster (M0+ replica set — required for Mongoose multi-document ACID transactions on claim acceptance and admin moderation).
+- Allow network access from Render (or `0.0.0.0/0` with strong database user credentials).
+
+### 2. Backend on Render
+Deploy directly using [`render.yaml`](./render.yaml) (or create a Web Service manually with Root Directory `backend`):
+- **Build Command:** `npm ci`
+- **Start Command:** `npm start`
+- **Health Check Path:** `/api/v1/health`
+- **Environment Variables:**
+  - `NODE_ENV=production`
+  - `MONGODB_URI=<your-atlas-connection-string>`
+  - `JWT_SECRET=<random-32+-character-secret>`
+  - `JWT_EXPIRES_IN=7d`
+  - `CLIENT_URL=https://<your-vercel-domain>.vercel.app` (supports comma-separated origins)
+  - `COOKIE_SAME_SITE=none` (enables cross-site HttpOnly cookies over HTTPS between Vercel and Render)
+
+> **Note on Uploaded Images:** Findora stores uploaded item images locally under `backend/public/uploads/items`. Render's default filesystem is ephemeral across deploys; attach a Render Persistent Disk mounted at `backend/public/uploads` if uploaded files must persist across restarts.
+
+### 3. Frontend on Vercel
+Import the repository into Vercel and set **Root Directory** to `frontend`:
+- **Framework Preset:** Vite (`npm run build`, output directory `dist`)
+- **SPA Routing:** Configured in [`frontend/vercel.json`](./frontend/vercel.json) so direct visits and reloads to client routes (e.g. `/browse`, `/items/:id`, `/admin`) rewrite to `/index.html`.
+- **Environment Variable:**
+  - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api/v1`
+
+After Vercel gives you your production URL, make sure it is added to `CLIENT_URL` on Render so CORS and auth cookies succeed.
 
 ---
 

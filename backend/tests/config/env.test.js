@@ -10,18 +10,20 @@ describe('env configuration validation', () => {
             port: 5000,
             nodeEnv: 'development',
             clientUrl: 'http://localhost:5173',
+            corsOrigins: ['http://localhost:5173'],
             mongodbUri: '',
             jwtSecret: DEFAULT_DEV_JWT_SECRET,
             jwtExpiresIn: '7d',
             cookieName: 'findora_token',
+            cookieSameSite: 'lax',
         });
     });
 
-    it('accepts valid production configuration', () => {
+    it('accepts valid production configuration, normalizes multiple origins, and sets SameSite=none', () => {
         const result = validateEnv({
             NODE_ENV: 'production',
             PORT: '8080',
-            CLIENT_URL: 'https://findora.campus.edu',
+            CLIENT_URL: 'https://findora.vercel.app/, https://findora-preview.vercel.app',
             MONGODB_URI: 'mongodb+srv://cluster.example.com/findora',
             JWT_SECRET: strongSecret,
             JWT_EXPIRES_IN: '12h',
@@ -29,7 +31,12 @@ describe('env configuration validation', () => {
 
         expect(result.port).toBe(8080);
         expect(result.nodeEnv).toBe('production');
-        expect(result.clientUrl).toBe('https://findora.campus.edu');
+        expect(result.clientUrl).toBe('https://findora.vercel.app');
+        expect(result.corsOrigins).toEqual([
+            'https://findora.vercel.app',
+            'https://findora-preview.vercel.app',
+        ]);
+        expect(result.cookieSameSite).toBe('none');
     });
 
     it('rejects missing or weak secrets and missing URL/URI in production', () => {
@@ -76,7 +83,7 @@ describe('env configuration validation', () => {
         ).toThrow('CLIENT_URL');
     });
 
-    it('rejects invalid NODE_ENV, PORT, MONGODB_URI scheme, CLIENT_URL, and JWT_EXPIRES_IN', () => {
+    it('rejects invalid NODE_ENV, PORT, MONGODB_URI scheme, CLIENT_URL, COOKIE_SAME_SITE, and JWT_EXPIRES_IN', () => {
         expect(() => validateEnv({ NODE_ENV: 'staging' })).toThrow('NODE_ENV');
         expect(() => validateEnv({ PORT: 'not-a-port' })).toThrow('PORT');
         expect(() => validateEnv({ PORT: '70000' })).toThrow('PORT');
@@ -86,5 +93,6 @@ describe('env configuration validation', () => {
         );
         expect(() => validateEnv({ JWT_SECRET: '   ' })).toThrow('JWT_SECRET');
         expect(() => validateEnv({ JWT_EXPIRES_IN: 'forever' })).toThrow('JWT_EXPIRES_IN');
+        expect(() => validateEnv({ COOKIE_SAME_SITE: 'invalid' })).toThrow('COOKIE_SAME_SITE');
     });
 });

@@ -12,6 +12,7 @@ const KNOWN_PLACEHOLDER_SECRETS = new Set([
     'secret',
 ]);
 const ALLOWED_NODE_ENVS = new Set(['development', 'test', 'production']);
+const ALLOWED_COOKIE_SAME_SITE = new Set(['lax', 'strict', 'none']);
 const MIN_PORT = 1;
 const MAX_PORT = 65535;
 const DURATION_REGEX = /^\d+(ms|s|m|h|d|w|y)?$/i;
@@ -30,27 +31,42 @@ function parsePort(rawPort) {
     return parsed;
 }
 
-function parseClientUrl(rawUrl, nodeEnv) {
-    const value = rawUrl === undefined ? '' : String(rawUrl).trim();
-    if (!value) {
+function parseClientOrigins(rawUrl, nodeEnv) {
+    const rawList = rawUrl === undefined ? '' : String(rawUrl).trim();
+    if (!rawList) {
         if (nodeEnv === 'production') {
             throw new Error('Missing required environment variable: CLIENT_URL');
         }
-        return 'http://localhost:5173';
+        return ['http://localhost:5173'];
     }
 
-    let parsed;
-    try {
-        parsed = new URL(value);
-    } catch {
-        throw new Error('Invalid CLIENT_URL environment variable: must be a valid http/https URL');
+    const entries = rawList
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean);
+
+    if (entries.length === 0) {
+        throw new Error('Invalid CLIENT_URL environment variable: cannot be empty');
     }
 
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        throw new Error('Invalid CLIENT_URL environment variable: protocol must be http or https');
-    }
+    return entries.map((entry) => {
+        let parsed;
+        try {
+            parsed = new URL(entry);
+        } catch {
+            throw new Error(
+                'Invalid CLIENT_URL environment variable: must be a valid http/https URL'
+            );
+        }
 
-    return value;
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            throw new Error(
+                'Invalid CLIENT_URL environment variable: protocol must be http or https'
+            );
+        }
+
+        return parsed.origin;
+    });
 }
 
 function parseMongoUri(rawUri, nodeEnv) {
@@ -114,6 +130,21 @@ function parseJwtExpiresIn(rawExpires) {
     return value;
 }
 
+function parseCookieSameSite(rawSameSite, nodeEnv) {
+    if (rawSameSite === undefined || String(rawSameSite).trim() === '') {
+        return nodeEnv === 'production' ? 'none' : 'lax';
+    }
+
+    const normalized = String(rawSameSite).trim().toLowerCase();
+    if (!ALLOWED_COOKIE_SAME_SITE.has(normalized)) {
+        throw new Error(
+            `Invalid COOKIE_SAME_SITE environment variable "${rawSameSite}": must be lax, strict, or none`
+        );
+    }
+
+    return normalized;
+}
+
 export function validateEnv(rawEnv = process.env) {
     const nodeEnv = rawEnv.NODE_ENV ? String(rawEnv.NODE_ENV).trim() : 'development';
     if (!ALLOWED_NODE_ENVS.has(nodeEnv)) {
@@ -122,14 +153,18 @@ export function validateEnv(rawEnv = process.env) {
         );
     }
 
+    const corsOrigins = parseClientOrigins(rawEnv.CLIENT_URL, nodeEnv);
+
     return {
         port: parsePort(rawEnv.PORT),
         nodeEnv,
-        clientUrl: parseClientUrl(rawEnv.CLIENT_URL, nodeEnv),
+        clientUrl: corsOrigins[0],
+        corsOrigins,
         mongodbUri: parseMongoUri(rawEnv.MONGODB_URI, nodeEnv),
         jwtSecret: parseJwtSecret(rawEnv.JWT_SECRET, nodeEnv),
         jwtExpiresIn: parseJwtExpiresIn(rawEnv.JWT_EXPIRES_IN),
         cookieName: 'findora_token',
+        cookieSameSite: parseCookieSameSite(rawEnv.COOKIE_SAME_SITE, nodeEnv),
     };
 }
 

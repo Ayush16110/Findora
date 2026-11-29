@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
 
 export function buildQueryString(params = {}) {
     const searchParams = new URLSearchParams();
@@ -42,7 +42,9 @@ export async function apiRequest(path, options = {}) {
         });
     } catch {
         const networkError = new Error(
-            'Unable to reach the backend server. Ensure the backend is running on port 5000.'
+            import.meta.env.DEV
+                ? 'Unable to reach the backend server. Ensure the backend is running on port 5000.'
+                : 'Unable to reach the server right now. Please try again in a moment.'
         );
         networkError.status = 0;
         networkError.errors = [];

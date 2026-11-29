@@ -9,10 +9,15 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 const BCRYPT_SALT_ROUNDS = 10;
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-const COOKIE_OPTIONS = {
+const BASE_COOKIE_OPTIONS = {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.nodeEnv === 'production',
+    sameSite: env.cookieSameSite,
+    secure: env.nodeEnv === 'production' || env.cookieSameSite === 'none',
+    path: '/',
+};
+
+const COOKIE_OPTIONS = {
+    ...BASE_COOKIE_OPTIONS,
     maxAge: SESSION_MAX_AGE_MS,
 };
 
@@ -92,11 +97,7 @@ export const login = asyncHandler(async (req, res) => {
 });
 
 export const logout = asyncHandler(async (req, res) => {
-    res.clearCookie(env.cookieName, {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: env.nodeEnv === 'production',
-    });
+    res.clearCookie(env.cookieName, BASE_COOKIE_OPTIONS);
 
     return res.status(200).json(new ApiResponse(200, {}, 'Logged out successfully'));
 });
