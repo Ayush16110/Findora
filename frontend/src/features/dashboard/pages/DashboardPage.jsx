@@ -1,4 +1,12 @@
-import { ArrowRight, ClipboardCheck, FileText, Plus, Search, UserCog } from 'lucide-react';
+import {
+    ArrowRight,
+    ClipboardCheck,
+    FileText,
+    Plus,
+    Search,
+    ShieldCheck,
+    UserCog,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Badge from '../../../components/ui/Badge';
 import { Card } from '../../../components/ui/Card';
@@ -63,6 +71,15 @@ export default function DashboardPage() {
                         <Search size={16} aria-hidden="true" />
                         Browse Items
                     </Link>
+                    {profile?.role === 'admin' && (
+                        <Link
+                            to="/admin"
+                            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#99F6E4] bg-[#E6F4F1] px-4 text-sm font-semibold text-[#0F766E] transition-colors hover:bg-[#CCFBF1]"
+                        >
+                            <ShieldCheck size={16} aria-hidden="true" />
+                            Admin Console
+                        </Link>
+                    )}
                 </div>
             </div>
 

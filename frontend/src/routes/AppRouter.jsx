@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import AdminDashboardPage from '../features/admin/pages/AdminDashboardPage';
 import LoginPage from '../features/auth/pages/LoginPage';
 import RegisterPage from '../features/auth/pages/RegisterPage';
 import MyClaimsPage from '../features/claims/pages/MyClaimsPage';
@@ -12,6 +13,7 @@ import ReportItemPage from '../features/items/pages/ReportItemPage';
 import MainLayout from '../layouts/MainLayout';
 import Home from '../pages/Home';
 import NotFoundPage from '../pages/NotFoundPage';
+import AdminRoute from './AdminRoute';
 import ProtectedRoute from './ProtectedRoute';
 
 export default function AppRouter() {
@@ -80,6 +82,14 @@ export default function AppRouter() {
                             <ProtectedRoute>
                                 <ProfilePage />
                             </ProtectedRoute>
+                        }
+                    />
+                    <Route
+                        path="/admin"
+                        element={
+                            <AdminRoute>
+                                <AdminDashboardPage />
+                            </AdminRoute>
                         }
                     />
 

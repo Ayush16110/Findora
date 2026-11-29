@@ -1,15 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../features/auth/hooks/useAuth';
 import { getHealth } from '../../lib/api/apiClient';
 import BrandLogo from '../common/BrandLogo';
 
 export default function Footer() {
+    const { user, isAuthenticated, loading: authLoading } = useAuth();
+    const isAdmin = !authLoading && isAuthenticated && user?.role === 'admin';
+
     const { data, isLoading, isError } = useQuery({
         queryKey: ['system', 'health'],
         queryFn: async () => {
             const res = await getHealth();
             return res.data;
         },
+        enabled: isAdmin,
         staleTime: 60 * 1000,
         retry: false,
     });
@@ -39,30 +44,32 @@ export default function Footer() {
                     <Link to="/dashboard" className="hover:text-[#0F766E]">
                         Dashboard
                     </Link>
-                    <div
-                        className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1"
-                        aria-live="polite"
-                    >
-                        <span
-                            className={`h-2 w-2 rounded-full ${
-                                isLoading
-                                    ? 'bg-[#94A3B8]'
-                                    : isError
-                                      ? 'bg-[#DC2626]'
-                                      : isDbConnected
-                                        ? 'bg-[#16A34A]'
-                                        : 'bg-[#F59E0B]'
-                            }`}
-                            aria-hidden="true"
-                        />
-                        <span>
-                            {isLoading && 'Checking API...'}
-                            {isError && 'API Offline'}
-                            {!isLoading &&
-                                !isError &&
-                                `API Online • DB ${data?.database || 'unknown'}`}
-                        </span>
-                    </div>
+                    {isAdmin && (
+                        <div
+                            className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1"
+                            aria-live="polite"
+                        >
+                            <span
+                                className={`h-2 w-2 rounded-full ${
+                                    isLoading
+                                        ? 'bg-[#94A3B8]'
+                                        : isError
+                                          ? 'bg-[#DC2626]'
+                                          : isDbConnected
+                                            ? 'bg-[#16A34A]'
+                                            : 'bg-[#F59E0B]'
+                                }`}
+                                aria-hidden="true"
+                            />
+                            <span>
+                                {isLoading && 'Checking API...'}
+                                {isError && 'API Offline'}
+                                {!isLoading &&
+                                    !isError &&
+                                    `API Online • DB ${data?.database || 'unknown'}`}
+                            </span>
+                        </div>
+                    )}
                 </div>
             </div>
         </footer>
