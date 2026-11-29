@@ -16,6 +16,7 @@ export default function Dashboard() {
         profileImageUrl: user?.profileImageUrl || '',
     });
     const [imageError, setImageError] = useState(false);
+    const [profileImgError, setProfileImgError] = useState(false);
     const [fieldErrors, setFieldErrors] = useState({});
     const [errorMessage, setErrorMessage] = useState('');
     const [successMessage, setSuccessMessage] = useState('');
@@ -36,6 +37,7 @@ export default function Dashboard() {
                     const fetched = profileRes.value.data?.user;
                     if (fetched) {
                         setProfile(fetched);
+                        setProfileImgError(false);
                         setUser(fetched);
                         setForm({
                             name: fetched.name || '',
@@ -112,6 +114,7 @@ export default function Dashboard() {
             const updated = res.data?.user;
             if (updated) {
                 setProfile(updated);
+                setProfileImgError(false);
                 setUser(updated);
                 setForm({
                     name: updated.name || '',
@@ -166,11 +169,12 @@ export default function Dashboard() {
             <div className="dashboard-grid">
                 <article className="card">
                     <div className="profile-header">
-                        {profile?.profileImageUrl ? (
+                        {profile?.profileImageUrl && !profileImgError ? (
                             <img
                                 src={profile.profileImageUrl}
                                 alt={`${profile.name}'s profile`}
                                 className="avatar-img"
+                                onError={() => setProfileImgError(true)}
                             />
                         ) : (
                             <div className="avatar-fallback" aria-hidden="true">

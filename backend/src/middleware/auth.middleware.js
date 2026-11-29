@@ -22,6 +22,13 @@ export const authenticate = asyncHandler(async (req, res, next) => {
         throw new ApiError(401, 'Invalid or expired session');
     }
 
+    if (mongoose.connection.readyState !== 1) {
+        throw new ApiError(
+            503,
+            'Database is not connected. Set MONGODB_URI in backend/.env and ensure MongoDB is running.'
+        );
+    }
+
     const user = await User.findById(payload.sub);
     if (!user) {
         throw new ApiError(401, 'Authentication required');
