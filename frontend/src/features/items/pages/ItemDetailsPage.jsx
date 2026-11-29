@@ -13,7 +13,7 @@ import {
     User,
     XCircle,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
@@ -23,6 +23,8 @@ import { CardSkeleton } from '../../../components/ui/Skeleton';
 import { resolveAssetUrl } from '../../../lib/api/apiClient';
 import { formatDate } from '../../../utils/formatDate';
 import { useAuth } from '../../auth/hooks/useAuth';
+import ClaimForm from '../../claims/components/ClaimForm';
+import ClaimReviewPanel from '../../claims/components/ClaimReviewPanel';
 import {
     useDeleteItemMutation,
     useItemDetailQuery,
@@ -82,6 +84,7 @@ function getStatusActions(item) {
 export default function ItemDetailsPage() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const { user, isAuthenticated } = useAuth();
     const { data: item, isLoading, isError, error, refetch } = useItemDetailQuery(id);
     const deleteMutation = useDeleteItemMutation();
@@ -292,23 +295,45 @@ export default function ItemDetailsPage() {
                         )}
                     </Card>
 
-                    {/* Privacy & Claim Guidance */}
+                    {/* Claim Submission or Review */}
+                    {canManage && item.type === 'found' && <ClaimReviewPanel item={item} />}
+
                     {!canManage && item.type === 'found' && item.status === 'active' && (
-                        <div className="flex items-start gap-3 rounded-xl border border-[#99F6E4] bg-[#E6F4F1] p-4">
-                            <ShieldCheck
-                                size={19}
-                                className="mt-0.5 shrink-0 text-[#0F766E]"
-                                aria-hidden="true"
-                            />
-                            <div className="text-sm text-[#134E4A]">
-                                <p className="font-semibold">Is this your item?</p>
-                                <p className="mt-0.5 text-xs leading-relaxed">
-                                    {isAuthenticated
-                                        ? 'Direct claim submission will be enabled once the Claims workflow is connected. Personal contact info is kept private until verification.'
-                                        : 'Log in or create an account to prepare your ownership verification details.'}
-                                </p>
-                            </div>
-                        </div>
+                        <>
+                            {isAuthenticated ? (
+                                <ClaimForm item={item} />
+                            ) : (
+                                <div className="flex items-start gap-3 rounded-xl border border-[#99F6E4] bg-[#E6F4F1] p-4">
+                                    <ShieldCheck
+                                        size={19}
+                                        className="mt-0.5 shrink-0 text-[#0F766E]"
+                                        aria-hidden="true"
+                                    />
+                                    <div className="space-y-2 text-sm text-[#134E4A]">
+                                        <p className="font-semibold">Is this your item?</p>
+                                        <p className="text-xs leading-relaxed">
+                                            Log in or create an account to submit an ownership
+                                            verification claim to the finder.
+                                        </p>
+                                        <div className="flex flex-wrap gap-2.5 pt-1">
+                                            <Link
+                                                to="/login"
+                                                state={{ from: location }}
+                                                className="inline-flex h-8 items-center justify-center rounded-lg bg-[#0F766E] px-3 text-xs font-semibold text-white hover:bg-[#115E59]"
+                                            >
+                                                Log in to Claim
+                                            </Link>
+                                            <Link
+                                                to="/register"
+                                                className="inline-flex h-8 items-center justify-center rounded-lg border border-[#0F766E]/30 bg-white px-3 text-xs font-semibold text-[#0F766E] hover:bg-[#F8FAFC]"
+                                            >
+                                                Create Account
+                                            </Link>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </>
                     )}
                 </div>
             </div>
