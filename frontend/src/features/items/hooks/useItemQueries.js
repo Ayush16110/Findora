@@ -42,6 +42,7 @@ export function useCreateItemMutation() {
         mutationFn: itemApi.createItem,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEYS.all });
+            queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['users', 'my-items'] });
             dispatch(
                 addToast({
@@ -73,6 +74,7 @@ export function useUpdateItemMutation() {
                 queryClient.setQueryData(ITEM_QUERY_KEYS.detail(variables.id), updatedItem);
             }
             queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEYS.all });
+            queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['users', 'my-items'] });
             dispatch(
                 addToast({
@@ -101,6 +103,7 @@ export function useDeleteItemMutation() {
         onSuccess: (_, deletedId) => {
             queryClient.removeQueries({ queryKey: ITEM_QUERY_KEYS.detail(deletedId) });
             queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEYS.all });
+            queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['users', 'my-items'] });
             dispatch(
                 addToast({
@@ -132,6 +135,7 @@ export function useUpdateItemStatusMutation() {
                 queryClient.setQueryData(ITEM_QUERY_KEYS.detail(variables.id), updatedItem);
             }
             queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEYS.all });
+            queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['users', 'my-items'] });
             dispatch(
                 addToast({
