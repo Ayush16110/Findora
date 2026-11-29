@@ -11,16 +11,34 @@ export function buildQueryString(params = {}) {
     return qs ? `?${qs}` : '';
 }
 
+export function resolveAssetUrl(assetPath) {
+    if (!assetPath) return null;
+    if (assetPath.startsWith('http://') || assetPath.startsWith('https://')) {
+        return assetPath;
+    }
+    if (API_BASE_URL.startsWith('http://') || API_BASE_URL.startsWith('https://')) {
+        try {
+            const origin = new URL(API_BASE_URL).origin;
+            return `${origin}${assetPath.startsWith('/') ? '' : '/'}${assetPath}`;
+        } catch {
+            return assetPath;
+        }
+    }
+    return assetPath;
+}
+
 export async function apiRequest(path, options = {}) {
+    const isFormData = options.body instanceof FormData;
+    const headers = isFormData
+        ? { ...options.headers }
+        : { 'Content-Type': 'application/json', ...options.headers };
+
     let response;
     try {
         response = await fetch(`${API_BASE_URL}${path}`, {
             credentials: 'include',
-            headers: {
-                'Content-Type': 'application/json',
-                ...options.headers,
-            },
             ...options,
+            headers,
         });
     } catch {
         const networkError = new Error(

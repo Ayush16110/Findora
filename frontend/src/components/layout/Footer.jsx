@@ -30,6 +30,12 @@ export default function Footer() {
                     <Link to="/" className="hover:text-[#0F766E]">
                         Home
                     </Link>
+                    <Link to="/browse" className="hover:text-[#0F766E]">
+                        Browse Items
+                    </Link>
+                    <Link to="/report/lost" className="hover:text-[#0F766E]">
+                        Report Lost
+                    </Link>
                     <Link to="/dashboard" className="hover:text-[#0F766E]">
                         Dashboard
                     </Link>

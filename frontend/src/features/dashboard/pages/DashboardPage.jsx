@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardCheck, FileText, UserCog } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, FileText, Plus, Search, UserCog } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Badge from '../../../components/ui/Badge';
 import { Card } from '../../../components/ui/Card';
@@ -43,18 +43,25 @@ export default function DashboardPage() {
 
                 <div className="flex flex-wrap gap-2.5">
                     <Link
-                        to="/dashboard/reports"
+                        to="/report/lost"
                         className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#0F766E] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#115E59]"
                     >
-                        <FileText size={16} aria-hidden="true" />
-                        My Reports
+                        <Plus size={16} aria-hidden="true" />
+                        Report Lost
                     </Link>
                     <Link
-                        to="/dashboard/profile"
+                        to="/report/found"
                         className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
                     >
-                        <UserCog size={16} aria-hidden="true" />
-                        Edit Profile
+                        <Plus size={16} aria-hidden="true" />
+                        Report Found
+                    </Link>
+                    <Link
+                        to="/browse"
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+                    >
+                        <Search size={16} aria-hidden="true" />
+                        Browse Items
                     </Link>
                 </div>
             </div>
@@ -165,9 +172,12 @@ export default function DashboardPage() {
                                     className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
                                 >
                                     <div className="min-w-0">
-                                        <p className="truncate text-sm font-semibold text-[#0F172A]">
+                                        <Link
+                                            to={`/items/${item._id}`}
+                                            className="block truncate text-sm font-semibold text-[#0F172A] hover:text-[#0F766E]"
+                                        >
                                             {item.title}
-                                        </p>
+                                        </Link>
                                         <p className="text-xs text-[#64748B]">
                                             {item.category} • {item.location} •{' '}
                                             {formatDate(item.eventDate)}

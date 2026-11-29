@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Calendar, FileSearch, MapPin, RotateCcw, Tag } from 'lucide-react';
+import { Calendar, Edit3, Eye, FileSearch, MapPin, Plus, RotateCcw, Tag } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
@@ -7,6 +8,7 @@ import { EmptyState, ErrorBanner } from '../../../components/ui/FeedbackStates';
 import Pagination from '../../../components/ui/Pagination';
 import Select from '../../../components/ui/Select';
 import { ListSkeleton } from '../../../components/ui/Skeleton';
+import { resolveAssetUrl } from '../../../lib/api/apiClient';
 import { formatDate } from '../../../utils/formatDate';
 import { useMyItemsQuery } from '../../users/hooks/useUserQueries';
 
@@ -43,11 +45,27 @@ export default function MyReportsPage() {
                         Manage the lost and found item reports you have published.
                     </p>
                 </div>
-                {pagination && (
-                    <Badge
-                        label={`${pagination.total} ${pagination.total === 1 ? 'report' : 'reports'}`}
-                    />
-                )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {pagination && (
+                        <Badge
+                            label={`${pagination.total} ${pagination.total === 1 ? 'report' : 'reports'}`}
+                        />
+                    )}
+                    <Link
+                        to="/report/lost"
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#0F766E] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#115E59]"
+                    >
+                        <Plus size={15} aria-hidden="true" />
+                        Report Lost
+                    </Link>
+                    <Link
+                        to="/report/found"
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+                    >
+                        <Plus size={15} aria-hidden="true" />
+                        Report Found
+                    </Link>
+                </div>
             </div>
 
             <div
@@ -109,14 +127,21 @@ export default function MyReportsPage() {
                     description={
                         hasActiveFilters
                             ? 'No reports match your selected filters.'
-                            : 'Your lost and found reports will appear here once created.'
+                            : 'Publish a lost or found item report to start tracking recovery.'
                     }
                     action={
                         hasActiveFilters ? (
                             <Button variant="outline" size="sm" onClick={resetFilters}>
                                 Clear Filters
                             </Button>
-                        ) : null
+                        ) : (
+                            <Link
+                                to="/report/lost"
+                                className="inline-flex h-9 items-center justify-center rounded-lg bg-[#0F766E] px-4 text-sm font-semibold text-white hover:bg-[#115E59]"
+                            >
+                                Report Lost Item
+                            </Link>
+                        )
                     }
                 />
             )}
@@ -124,68 +149,102 @@ export default function MyReportsPage() {
             {!isLoading && items.length > 0 && (
                 <>
                     <div className="grid gap-4">
-                        {items.map((item) => (
-                            <Card
-                                key={item._id}
-                                className="transition-colors hover:border-[#CBD5E1]"
-                            >
-                                <div className="flex flex-wrap items-start justify-between gap-3">
-                                    <h2 className="text-lg font-semibold text-[#0F172A]">
-                                        {item.title}
-                                    </h2>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        <Badge status={item.type} />
-                                        <Badge status={item.status} />
-                                    </div>
-                                </div>
+                        {items.map((item) => {
+                            const thumbUrl = resolveAssetUrl(item.imageUrl);
+                            return (
+                                <Card
+                                    key={item._id}
+                                    className="transition-colors hover:border-[#CBD5E1]"
+                                >
+                                    <div className="flex flex-col gap-4 sm:flex-row">
+                                        {thumbUrl && (
+                                            <img
+                                                src={thumbUrl}
+                                                alt={item.title}
+                                                className="h-24 w-full shrink-0 rounded-lg border border-[#E2E8F0] object-cover sm:w-32"
+                                            />
+                                        )}
 
-                                <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                                    {item.description}
-                                </p>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                                <h2 className="text-lg font-semibold text-[#0F172A]">
+                                                    {item.title}
+                                                </h2>
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    <Badge status={item.type} />
+                                                    <Badge status={item.status} />
+                                                </div>
+                                            </div>
 
-                                <dl className="mt-4 grid gap-3 border-t border-[#F1F5F9] pt-3 text-xs sm:grid-cols-3">
-                                    <div className="flex items-center gap-2 text-[#475569]">
-                                        <Tag
-                                            size={14}
-                                            className="text-[#0F766E]"
-                                            aria-hidden="true"
-                                        />
-                                        <div>
-                                            <dt className="sr-only">Category</dt>
-                                            <dd className="font-medium text-[#0F172A]">
-                                                {item.category}
-                                            </dd>
+                                            <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[#475569]">
+                                                {item.description}
+                                            </p>
+
+                                            <dl className="mt-4 grid gap-3 border-t border-[#F1F5F9] pt-3 text-xs sm:grid-cols-3">
+                                                <div className="flex items-center gap-2 text-[#475569]">
+                                                    <Tag
+                                                        size={14}
+                                                        className="text-[#0F766E]"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <div>
+                                                        <dt className="sr-only">Category</dt>
+                                                        <dd className="font-medium text-[#0F172A]">
+                                                            {item.category}
+                                                        </dd>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-2 text-[#475569]">
+                                                    <MapPin
+                                                        size={14}
+                                                        className="text-[#0F766E]"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <div>
+                                                        <dt className="sr-only">Location</dt>
+                                                        <dd className="font-medium text-[#0F172A]">
+                                                            {item.location}
+                                                        </dd>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-2 text-[#475569]">
+                                                    <Calendar
+                                                        size={14}
+                                                        className="text-[#0F766E]"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <div>
+                                                        <dt className="sr-only">Event Date</dt>
+                                                        <dd className="font-medium text-[#0F172A]">
+                                                            {formatDate(item.eventDate)}
+                                                        </dd>
+                                                    </div>
+                                                </div>
+                                            </dl>
+
+                                            <div className="mt-4 flex flex-wrap gap-2.5">
+                                                <Link
+                                                    to={`/items/${item._id}`}
+                                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+                                                >
+                                                    <Eye size={14} aria-hidden="true" />
+                                                    View Details
+                                                </Link>
+                                                {item.status !== 'recovered' && (
+                                                    <Link
+                                                        to={`/items/${item._id}/edit`}
+                                                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F766E] hover:bg-[#E6F4F1]/60"
+                                                    >
+                                                        <Edit3 size={14} aria-hidden="true" />
+                                                        Edit
+                                                    </Link>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-2 text-[#475569]">
-                                        <MapPin
-                                            size={14}
-                                            className="text-[#0F766E]"
-                                            aria-hidden="true"
-                                        />
-                                        <div>
-                                            <dt className="sr-only">Location</dt>
-                                            <dd className="font-medium text-[#0F172A]">
-                                                {item.location}
-                                            </dd>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2 text-[#475569]">
-                                        <Calendar
-                                            size={14}
-                                            className="text-[#0F766E]"
-                                            aria-hidden="true"
-                                        />
-                                        <div>
-                                            <dt className="sr-only">Event Date</dt>
-                                            <dd className="font-medium text-[#0F172A]">
-                                                {formatDate(item.eventDate)}
-                                            </dd>
-                                        </div>
-                                    </div>
-                                </dl>
-                            </Card>
-                        ))}
+                                </Card>
+                            );
+                        })}
                     </div>
 
                     <Pagination
