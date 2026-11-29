@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { Calendar, Edit3, Eye, FileSearch, MapPin, Plus, RotateCcw, Tag } from 'lucide-react';
+import {
+    Calendar,
+    Edit3,
+    Eye,
+    FileSearch,
+    MapPin,
+    Plus,
+    RotateCcw,
+    Sparkles,
+    Tag,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Badge from '../../../components/ui/Badge';
 import Button from '../../../components/ui/Button';
@@ -230,6 +240,19 @@ export default function MyReportsPage() {
                                                     <Eye size={14} aria-hidden="true" />
                                                     View Details
                                                 </Link>
+                                                {item.type === 'lost' &&
+                                                    item.status === 'active' && (
+                                                        <Link
+                                                            to={`/items/${item._id}#matches`}
+                                                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#99F6E4] bg-[#E6F4F1] px-3 text-xs font-semibold text-[#0F766E] hover:bg-[#CCFBF1]"
+                                                        >
+                                                            <Sparkles
+                                                                size={14}
+                                                                aria-hidden="true"
+                                                            />
+                                                            Find Matches
+                                                        </Link>
+                                                    )}
                                                 {item.status !== 'recovered' && (
                                                     <Link
                                                         to={`/items/${item._id}/edit`}

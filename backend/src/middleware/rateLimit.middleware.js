@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 export const authRateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -23,3 +23,21 @@ export const uploadRateLimiter = rateLimit({
         errors: [],
     },
 });
+
+export function createMatchingRateLimiter(maxRequests = 10) {
+    return rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit: maxRequests,
+        standardHeaders: 'draft-7',
+        legacyHeaders: false,
+        keyGenerator: (req) =>
+            req.user?.id ? `user:${req.user.id}` : ipKeyGenerator(req.ip || '127.0.0.1'),
+        message: {
+            success: false,
+            message: 'Too many AI matching requests. Please wait a few minutes before retrying.',
+            errors: [],
+        },
+    });
+}
+
+export const matchingRateLimiter = createMatchingRateLimiter();

@@ -1,6 +1,7 @@
+import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
-dotenv.config();
+dotenv.config({ path: fileURLToPath(new URL('../../.env', import.meta.url)) });
 
 export const DEFAULT_DEV_JWT_SECRET = 'dev-insecure-secret-change-in-production';
 export const MIN_PRODUCTION_JWT_SECRET_LENGTH = 32;
@@ -16,6 +17,14 @@ const ALLOWED_COOKIE_SAME_SITE = new Set(['lax', 'strict', 'none']);
 const MIN_PORT = 1;
 const MAX_PORT = 65535;
 const DURATION_REGEX = /^\d+(ms|s|m|h|d|w|y)?$/i;
+const DEFAULT_AI_MODEL = 'gemini-3.1-flash-lite';
+const DEFAULT_AI_TIMEOUT_MS = 15000;
+const MIN_AI_TIMEOUT_MS = 1000;
+const MAX_AI_TIMEOUT_MS = 60000;
+const DEFAULT_AI_CANDIDATE_LIMIT = 20;
+const MAX_AI_CANDIDATE_LIMIT = 30;
+const DEFAULT_AI_RESULT_LIMIT = 5;
+const MAX_AI_RESULT_LIMIT = 15;
 
 function parsePort(rawPort) {
     if (rawPort === undefined || rawPort === '') {
@@ -145,6 +154,39 @@ function parseCookieSameSite(rawSameSite, nodeEnv) {
     return normalized;
 }
 
+function parsePositiveIntInRange(rawValue, { name, defaultValue, min, max }) {
+    if (rawValue === undefined || String(rawValue).trim() === '') {
+        return defaultValue;
+    }
+
+    const parsed = Number(rawValue);
+    if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+        throw new Error(
+            `Invalid ${name} environment variable: expected integer between ${min} and ${max}`
+        );
+    }
+
+    return parsed;
+}
+
+function parseAiApiKey(rawKey) {
+    if (rawKey === undefined) {
+        return '';
+    }
+    const trimmed = String(rawKey).trim();
+    if (!trimmed) {
+        throw new Error('Invalid AI_API_KEY environment variable: cannot be blank if set');
+    }
+    return trimmed;
+}
+
+function parseAiModel(rawModel) {
+    if (rawModel === undefined || String(rawModel).trim() === '') {
+        return DEFAULT_AI_MODEL;
+    }
+    return String(rawModel).trim();
+}
+
 export function validateEnv(rawEnv = process.env) {
     const nodeEnv = rawEnv.NODE_ENV ? String(rawEnv.NODE_ENV).trim() : 'development';
     if (!ALLOWED_NODE_ENVS.has(nodeEnv)) {
@@ -165,6 +207,26 @@ export function validateEnv(rawEnv = process.env) {
         jwtExpiresIn: parseJwtExpiresIn(rawEnv.JWT_EXPIRES_IN),
         cookieName: 'findora_token',
         cookieSameSite: parseCookieSameSite(rawEnv.COOKIE_SAME_SITE, nodeEnv),
+        aiApiKey: parseAiApiKey(rawEnv.AI_API_KEY),
+        aiModel: parseAiModel(rawEnv.AI_MODEL),
+        aiRequestTimeout: parsePositiveIntInRange(rawEnv.AI_REQUEST_TIMEOUT, {
+            name: 'AI_REQUEST_TIMEOUT',
+            defaultValue: DEFAULT_AI_TIMEOUT_MS,
+            min: MIN_AI_TIMEOUT_MS,
+            max: MAX_AI_TIMEOUT_MS,
+        }),
+        aiMatchCandidateLimit: parsePositiveIntInRange(rawEnv.AI_MATCH_CANDIDATE_LIMIT, {
+            name: 'AI_MATCH_CANDIDATE_LIMIT',
+            defaultValue: DEFAULT_AI_CANDIDATE_LIMIT,
+            min: 1,
+            max: MAX_AI_CANDIDATE_LIMIT,
+        }),
+        aiMatchResultLimit: parsePositiveIntInRange(rawEnv.AI_MATCH_RESULT_LIMIT, {
+            name: 'AI_MATCH_RESULT_LIMIT',
+            defaultValue: DEFAULT_AI_RESULT_LIMIT,
+            min: 1,
+            max: MAX_AI_RESULT_LIMIT,
+        }),
     };
 }
 

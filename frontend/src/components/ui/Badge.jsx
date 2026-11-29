@@ -87,6 +87,21 @@ const BADGE_STYLES = {
         classes: 'border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]',
         Icon: Trash2,
     },
+    high: {
+        label: 'High Similarity',
+        classes: 'border-[#99F6E4] bg-[#E6F4F1] text-[#0F766E]',
+        Icon: Sparkles,
+    },
+    moderate: {
+        label: 'Moderate Similarity',
+        classes: 'border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]',
+        Icon: Sparkles,
+    },
+    low: {
+        label: 'Low Similarity',
+        classes: 'border-[#CBD5E1] bg-[#F1F5F9] text-[#334155]',
+        Icon: AlertCircle,
+    },
 };
 
 export default function Badge({ status, label: customLabel, className = '' }) {

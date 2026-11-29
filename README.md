@@ -24,8 +24,8 @@
 | **Frontend** | React 19, Vite 6, React Router |
 | **Backend** | Node.js, Express 4 (Modular Monolith REST API) |
 | **Database** | MongoDB, Mongoose |
-| **Tooling** | Nodemon, Prettier |
-| **External Services (Planned)** | External Image Storage (e.g., Cloudinary), External LLM Provider |
+| **Tooling** | Nodemon, Prettier, Jest |
+| **External Services** | Local Upload Storage (`/uploads/items`), Gemini API (AI Matching) |
 
 ---
 
@@ -90,9 +90,9 @@ sequenceDiagram
   participant AI as AI Provider Adapter
 
   Owner->>FE: Request matches for active lost item
-  FE->>API: GET /api/v1/matching/:lostItemId
-  API->>DB: Verify ownership & fetch active found candidates
-  API->>AI: Send bounded, sanitized candidate comparison payload
+  FE->>API: POST /api/v1/matches/:lostItemId
+  API->>DB: Verify ownership & retrieve bounded active found candidates
+  API->>AI: Send sanitized, untrusted data payload
   AI-->>API: Structured candidate scores & reasons
   API->>DB: Revalidate candidate item eligibility
   API-->>FE: Return advisory match suggestions
@@ -286,8 +286,15 @@ Deploy directly using [`render.yaml`](./render.yaml) (or create a Web Service ma
   - `JWT_EXPIRES_IN=7d`
   - `CLIENT_URL=https://<your-vercel-domain>.vercel.app` (supports comma-separated origins)
   - `COOKIE_SAME_SITE=none` (enables cross-site HttpOnly cookies over HTTPS between Vercel and Render)
+  - `AI_API_KEY=<your-gemini-api-key>` (server-only; required to enable `/api/v1/matches/:lostItemId`)
+  - `AI_MODEL=gemini-3.1-flash-lite` (optional, default `gemini-3.1-flash-lite`)
+  - `AI_REQUEST_TIMEOUT=15000` (optional ms timeout `1000..60000`)
+  - `AI_MATCH_CANDIDATE_LIMIT=20` (optional bounded pool size `1..30`)
+  - `AI_MATCH_RESULT_LIMIT=5` (optional result cap `1..15`)
 
 > **Note on Uploaded Images:** Findora stores uploaded item images locally under `backend/public/uploads/items`. Render's default filesystem is ephemeral across deploys; attach a Render Persistent Disk mounted at `backend/public/uploads` if uploaded files must persist across restarts.
+
+> **AI Matching Scope & Limitations:** `POST /api/v1/matches/:lostItemId` is strictly **advisory**—similarity scores (`25..100`) reflect text/context similarity (`high >= 75`, `moderate >= 45`, `low >= 25`) rather than ownership probability. Only active `lost` listing owners can invoke it (rate-limited at 10 requests / 15 min per user). Candidate retrieval is deterministically bounded without persisting AI prompts or responses, and returning candidates are revalidated in MongoDB so claimed/closed/deleted items are excluded. Matching results are not cached server-side so newly posted found reports and status transitions are always reflected immediately.
 
 ### 3. Frontend on Vercel
 Import the repository into Vercel and set **Root Directory** to `frontend`:
